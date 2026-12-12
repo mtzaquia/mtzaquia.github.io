@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>How Ensemble shows two sides of a failed refresh — mz</title>
-<meta name="description" content="A balance arrives with a refresh error. Let a summary keep the figure while a payment screen asks for a retry, using the same source update.">
+<title>How Ensemble lets a SwiftUI screen load in pieces — mz</title>
+<meta name="description" content="A balance, a list of purchases and a badge can all be ready at different times. Give each piece its own data and let each view decide what to show while it waits.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="How Ensemble shows two sides of a failed refresh">
-<meta property="og:description" content="A balance arrives with a refresh error. Let a summary keep the figure while a payment screen asks for a retry, using the same source update.">
+<meta property="og:title" content="How Ensemble lets a SwiftUI screen load in pieces">
+<meta property="og:description" content="A balance, a list of purchases and a badge can all be ready at different times. Give each piece its own data and let each view decide what to show while it waits.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 </head>
@@ -16,45 +16,164 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">👯</span> &nbsp; <time datetime="2026-07-24">July 24, 2026</time> · 6 min read</div>
-    <h1>How Ensemble shows two sides of a failed refresh</h1>
-    <p class="sub">A balance arrives with a refresh error. Let a summary keep the figure while a payment screen asks for a retry, using the same source update.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">👯</span> &nbsp; <time datetime="2026-07-24">July 24, 2026</time> · 9 min read</div>
+    <h1>How Ensemble lets a SwiftUI screen load in pieces</h1>
+    <p class="sub">A balance, a list of purchases and a badge can all be ready at different times. Give each piece its own data and let each view decide what to show while it waits.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-ensemble" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-ensemble)"/><g stroke="#f4afce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="68" y="48" width="166" height="156" rx="12" fill="#122b36"/><circle cx="90" cy="85" r="8" fill="#f4afce"/><path d="M111 80 h72 m-72 10 h48" /><circle cx="90" cy="125" r="8" fill="#f4afce"/><path d="M111 120 h84 m-84 10 h56" /><circle cx="90" cy="165" r="8" fill="#f4afce"/><path d="M111 160 h96 m-96 10 h64" /><rect x="306" y="48" width="166" height="156" rx="12" fill="#122b36"/><circle cx="328" cy="85" r="8" fill="#f4afce"/><path d="M349 80 h72 m-72 10 h48" /><circle cx="328" cy="125" r="8" fill="#f4afce"/><path d="M349 120 h84 m-84 10 h56" /><circle cx="328" cy="165" r="8" fill="#f4afce"/><path d="M349 160 h96 m-96 10 h64" /><rect x="335" y="72" width="108" height="108" rx="5" fill="#122b36"/><path d="M389 87L420 145H358Z" /><path d="M389 106v17" /><circle cx="389" cy="134" r="2" fill="#f4afce"/><path d="M246 126H293l-10 -10m10 10-10 10" /></g></svg>
   <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/ensemble/releases/tag/v3.1.0">Release 3.1.0</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
 </header>
 
 <main class="article">
+<div class="reading-layout">
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">Which number belongs on screen?</a></li>
-    <li><a href="#owners">The first read has a small job</a></li>
-    <li><a href="#state">One element carries two facts</a></li>
-    <li><a href="#policy">Put the decision beside the view</a></li>
-    <li><a href="#recovery">What retry waits for</a></li>
+    <li><a href="#problem">The spinner that swallowed the screen</a></li>
+    <li><a href="#state">Two things can be true</a></li>
+    <li><a href="#owners">Let the model own the connection</a></li>
+    <li><a href="#composition">Two sections and one pull to refresh</a></li>
+    <li><a href="#policy">What a placeholder is allowed to do</a></li>
+    <li><a href="#reload">What does another load mean?</a></li>
+    <li><a href="#recovery">Failure can be one element in a stream</a></li>
     <li><a href="#ordering">The account changes</a></li>
-    <li><a href="#verdict">Keep the payment decision explicit</a></li>
+    <li><a href="#verdict">Keep the useful parts of the screen</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>Which number belongs on screen?</h2>
-<p class="lede">The account summary says €40. Another device has just made a deposit. The local store catches up to €42, then a request for the current balance fails. The store emits one update containing the newer figure and an error. What should the account summary show?</p>
-<p>€40 would discard something the app has learned. An error covering the whole summary would hide a useful figure. And €42, presented without qualification on a payment screen, could imply a check that never succeeded.</p>
-<p>Ensemble gives the source a way to deliver both facts in order. Each SwiftUI region can then decide which one to show. The division is particularly useful when the same model supplies two views with different consequences for being wrong.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>The spinner that swallowed the screen</h2>
+<p class="lede">A new purchase arrives. The activity list needs to refresh. Should the whole account screen disappear behind a spinner? Should the old balance stay visible? What happens to the badge in the tab bar?</p>
+<p>One loading flag is enough for the first prototype. It starts to look expensive when a failed request for recent purchases takes down a perfectly good account summary. Split the flag into three and you’re still left deciding which view starts the work and whether the badge needs a second subscription.</p>
+<p>Ensemble divides the job between a producer, a piece of presentation state called <code>ViewData</code> and a SwiftUI view called <code>AsyncContent</code>. The producer knows where a value comes from. The presentation state remembers the latest successful answer and what’s happening now. Each view chooses how to render those facts.</p>
 </section>
 <section>
-<h2 id="owners"><span class="kicker">Part 2</span>The first read has a small job</h2>
-<p>Suppose an observable model declares an account property with <code>@ViewDataSource(id:updates:)</code>. The identity is the account ID. The factory supplies a <code>ViewDataLoadableSource</code> that knows what it has already stored, how to subscribe and how to ask for a refresh.</p>
-<p>On the first property read Ensemble creates the producer and reads its <code>availability</code> once. The result can paint the first frame. The producer stays dormant until a connection or load starts. A deceptively expensive mistake is putting a network call in the factory. Even a test assertion can be the first reader.</p>
-<p>At connection, Ensemble creates the updates iterator before requesting the initial load. This ordering gives a fast producer a chance to deliver its first result. If subscription itself registers asynchronously, the producer still needs buffering or replay to cover that gap. Give each subscription its own iterator.</p>
+<h2 id="state"><span class="kicker">Part 2</span>Two things can be true</h2>
+<p>Suppose we know the balance was €40 when the app last opened. A refresh starts. The best figure we have is still €40. The request fails. We can now tell the reader both what we know and why it might be out of date.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Following a balance through one refresh"><table>
+<thead>
+<tr><th>Event</th><th>Phase</th><th>Latest value</th></tr>
+</thead><tbody>
+<tr><td>No seed yet</td><td>Empty</td><td>Unavailable</td></tr>
+<tr><td>Read the cached balance</td><td>Success</td><td>€40</td></tr>
+<tr><td>Request a refresh</td><td>Loading</td><td>€40</td></tr>
+<tr><td>Receive a failure</td><td>Failure</td><td>€40</td></tr>
+<tr><td>Receive a fresh result</td><td>Success</td><td>€47</td></tr>
+<tr><td>Reset the presentation</td><td>Empty</td><td>Unavailable</td></tr>
+</tbody></table></div>
+<p>Read <code>phase</code> to see how the request is going and <code>latestValue</code> to find out what you can display. The latter is a <code>ViewDataAvailability</code>. A successful empty collection is available. If a profile allows an optional nickname, a successful <code>nil</code> is also available. Treating every empty answer as loading would leave a brand-new account full of skeleton rows forever.</p>
+<p>A view can use a manually managed <code>ViewData</code> for an isolated operation. For a screen that stays around while data changes, it helps to give the connection a home too.</p>
 </section>
 <section>
-<h2 id="state"><span class="kicker">Part 3</span>One element carries two facts</h2>
-<p>A single result can describe success or failure. That leaves a problem when the successful figure and a failed refresh arrive together. This method belongs on the producer in Ensemble 3.1. Here it is factored into a small example with a native balance event.</p>
+<h2 id="owners"><span class="kicker">Part 3</span>Let the model own the connection</h2>
+<p>Here’s a small account model with two independent sources. The first can display a balance immediately. The other starts with no purchases available. Each example stream emits one answer and finishes, so we can exercise the whole flow without a service.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Ensemble
-enum BalanceEvent {
+import SwiftUI
+enum AccountIssue: Error { case offline }
+@MainActor
+final class AccountModel {
+    let cachedEuros = 40
+    @ViewDataSource(
+        initial: { (model: Self) in .available(model.cachedEuros) },
+        make: { model in model.balances() }
+    )
+    var balance: ViewData&lt;Int&gt;
+    @ViewDataSource(make: { (model: Self) in model.recent() })
+    var purchases: ViewData&lt;[String]&gt;
+    func balances() -&gt; AsyncStream&lt;Result&lt;Int, AccountIssue&gt;&gt; {
+        AsyncStream { stream in
+            stream.yield(.success(47))
+            stream.finish()
+        }
+    }
+    func recent() -&gt; AsyncStream&lt;Result&lt;[String], AccountIssue&gt;&gt; {
+        AsyncStream { stream in
+            stream.yield(.success(["Lunch", "Train ticket"]))
+            stream.finish()
+        }
+    }
+}</code></pre>
+<p><code>@ViewDataSource</code> gives each property a stable <code>ViewData</code> instance. The first read evaluates its optional seed synchronously. Reading the seed leaves the producer dormant. Keep that work to a quick lookup of a value already in memory. In an <code>@Observable</code> model, place <code>@ObservationIgnored</code> after the source macro.</p>
+<p>The first <code>AsyncContent</code> that renders a property requests its connection. A second reader of the same property shares it. Hiding a tab leaves the subscription alive while the model lives. Releasing the owner cancels it. Decide where to keep the model by asking how long the work should be useful.</p>
+</section>
+<section>
+<h2 id="composition"><span class="kicker">Part 4</span>Two sections and one pull to refresh</h2>
+<p>The account screen can now put the cached balance above a list that’s still loading. Pulling to refresh gives both sources a chance to update without making their rendering depend on one another.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 2"><code>struct AccountScreen: View {
+    @State private var model = AccountModel()
+    var body: some View {
+        List {
+            Section("Balance") {
+                AsyncContent(model.balance) { euros, _ in
+                    Text("€\(euros)")
+                }
+            }
+            Section("Recent purchases") {
+                AsyncContent(
+                    model.purchases,
+                    loading: .placeholder(["Purchase"]),
+                    failure: .retained
+                ) { names, source in
+                    if names.isEmpty { Text("No purchases yet") }
+                    ForEach(names.indices, id: \.self) { i in
+                        Text(names[i])
+                            .redacted(reason: source == .placeholder
+                                ? .placeholder : [])
+                    }
+                } failure: { _, retry in
+                    if let retry {
+                        Button("Try again") { retry() }
+                    } else {
+                        Text("Purchases unavailable")
+                    }
+                }
+            }
+        }
+        .refreshable {
+            await Ensemble.reload(
+                .userInitiated, model.balance, model.purchases
+            )
+        }
+    }
+}</code></pre>
+<p><code>AsyncContent</code> adds no layout container. A row, a list section and a full screen can all use the same presentation rules. These static sample rows use indices. Give real purchases stable IDs when live updates can insert or reorder them.</p>
+<p>One small trap is a badge that decides whether to construct the list at all. Reading <code>latestValue</code> is passive. If the badge is the only reader, call <code>model.purchases.connect()</code> during startup. Otherwise the app can wait for a value before constructing the very view that would start loading it.</p>
+</section>
+<section>
+<h2 id="policy"><span class="kicker">Part 5</span>What a placeholder is allowed to do</h2>
+<p>The content builder gets a value and its origin. <code>.latest</code> means a current success, <code>.retained</code> a previous success and <code>.placeholder</code> something supplied by the view to lay out an empty or loading region. The placeholder never enters the model. Redact that case alone, and disable actions that shouldn’t work on sample rows.</p>
+<p>A loading policy can hide the region, retain useful content or supply a placeholder when there’s nothing to retain. A failure builder adds another choice. Its default <code>.failureContent</code> shows the error. With <code>.retained</code>, a previous success takes precedence and the failure builder handles the case with nothing to show.</p>
+<p>Try the same balance in two places. Send the newer local figure with a refresh error, start a retry and deliver the next result. Then switch accounts. The model uses a producer that can send a value and an error together.</p>
+<div class="widget" id="ensemble-model" role="group" aria-labelledby="ensemble-question">
+  <div class="widget-title" id="ensemble-question">Model · What should each view draw?</div>
+  <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
+  <div class="widget-body" hidden>
+
+    <dl class="meter"><div><dt>Latest success</dt><dd></dd></div><div><dt>Phase</dt><dd></dd></div><div><dt>Summary · retained</dt><dd></dd></div><div><dt>Payment · failure content</dt><dd></dd></div></dl>
+    <div class="btn-row"><button type="button" class="ctl">Receive €42 + error</button><button type="button" class="ctl">Start retry</button><button type="button" class="ctl">Receive €47</button><button type="button" class="ctl">Switch account</button><button type="button" class="ctl">Reset</button></div>
+    <p class="result" role="status" aria-atomic="true"></p>
+  </div>
+</div>
+<p>The summary can keep showing the best known figure with a warning nearby. A payment screen might require a fresh result. Both views saw the same update. Choosing a presentation policy leaves the actual decision to authorise payment with the app.</p>
+</section>
+<section>
+<h2 id="reload"><span class="kicker">Part 6</span>What does another load mean?</h2>
+<p>For the short streams above, another request means making another sequence. For an ongoing subscription, recreating the stream could lose events or duplicate work. Ensemble supports three ways to describe that difference.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Choosing a source"><table>
+<thead>
+<tr><th>Source declaration</th><th>What refresh does</th></tr>
+</thead><tbody>
+<tr><td><code>make:</code> alone</td><td>A cold source starts work on subscription. Reload can subscribe again and await completion.</td></tr>
+<tr><td><code>make:</code> with <code>refresh:</code></td><td>A hot source keeps listening. The refresh closure requests new data from the producer.</td></tr>
+<tr><td><code>updates:</code></td><td>A loadable producer supplies a seed, updates and an explicit load method for the selected identity.</td></tr>
+</tbody></table></div>
+<p>A hot refresh closure should await the actual work. A cold stream that never finishes could keep the refresh control waiting indefinitely. For a loadable producer, the load method can finish before the corresponding element arrives on the stream.</p>
+</section>
+<section>
+<h2 id="recovery"><span class="kicker">Part 7</span>Failure can be one element in a stream</h2>
+<p>A stream of <code>Result</code> values can emit a failure and recover with a success later. If iteration itself throws, that subscription ends. An explicit reload can start another one. During retry from visible failure content the view keeps that content until a new outcome arrives, avoiding a flash of placeholders between failures.</p>
+<p>The balance model above illustrates one reason to adopt <code>ViewDataLoadableSource</code>. A producer can have a native event carrying both the latest figure and a refresh error. In its <code>viewDataReceive(_:into:)</code> implementation, apply the value first and then the failure. Here’s the mapping as a helper.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 3"><code>enum BalanceEvent {
     case amount(Int)
     case refreshFailed(retained: Int, error: any Error)
     case cleared
@@ -71,66 +190,25 @@ func apply(_ event: BalanceEvent, to sink: ViewDataSink&lt;Int&gt;) {
         sink.reset()
     }
 }</code></pre>
-<p>Call <code>apply</code> from the producer’s <code>viewDataReceive(_:into:)</code>. Each call to the current sink applies synchronously. Success establishes €42, then failure retains that latest success. Reverse the order and the success clears the failure. There’s no need to depend on SwiftUI drawing an intermediate frame.</p>
-<p>The protocol’s default receiver uses <code>viewDataUpdate(for:)</code> for ordinary single updates. Keep that mapping when implementing the protocol. The older loadable macro receiver overloads are deprecated and their adapter is ignored.</p>
+<p>The calls apply synchronously to a current sink. Reversing them would leave the presentation in success. For ordinary events the default receiver can use the producer’s single-update mapping.</p>
 </section>
 <section>
-<h2 id="policy"><span class="kicker">Part 4</span>Put the decision beside the view</h2>
-<p id="composition">The summary below can keep a figure while it loads or fails. The payment region in the model instead uses <code>.failureContent</code>. Both regions supply a failure builder. The app must still decide whether a transaction is allowed.</p>
-<pre tabindex="0" role="region" aria-label="Swift example 2"><code>import SwiftUI
-@MainActor
-func summary(_ data: ViewData&lt;Int&gt;) -&gt; some View {
-    AsyncContent(
-        data, loading: .placeholder(0), failure: .retained
-    ) { euros, source in
-        Text("€\(euros)")
-            .redacted(reason: source == .placeholder ? .placeholder : [])
-    } failure: { _, _ in
-        Text("Balance unavailable")
-    }
-}</code></pre>
-<p>Send the combined update, start a retry and then deliver the successful result. Try switching accounts during the retry. Subsequent buttons stand for events on the current connection.</p>
-<div class="widget" id="ensemble-model" role="group" aria-labelledby="ensemble-question">
-  <div class="widget-title" id="ensemble-question">Model · What should each view draw?</div>
-  <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
-  <div class="widget-body" hidden>
-
-    <dl class="meter"><div><dt>Latest success</dt><dd></dd></div><div><dt>Phase</dt><dd></dd></div><div><dt>Summary · retained</dt><dd></dd></div><div><dt>Payment · failure content</dt><dd></dd></div></dl>
-    <div class="btn-row"><button type="button" class="ctl">Receive €42 + error</button><button type="button" class="ctl">Start retry</button><button type="button" class="ctl">Receive €47</button><button type="button" class="ctl">Switch account</button><button type="button" class="ctl">Reset</button></div>
-    <p class="result" role="status" aria-atomic="true"></p>
-  </div>
-</div>
-<p>An obscured zero is layout input, never a successful balance. The distinction also matters for lists. A real empty collection is a success that can remain visible during refresh. Checking <code>isEmpty</code> to decide when to draw skeletons would turn that answer back into a question.</p>
+<h2 id="ordering"><span class="kicker">Part 8</span>The account changes</h2>
+<p>A filter change can leave the old list useful while new results arrive. Switching to another person’s account is different. An <code>id:</code> key path tells the macro which observed inputs define the connection. A regular factory can retain a previous success across rebinding. Reset it before changing identity if that value must go away.</p>
+<p>A connected loadable source instead reads the new producer’s availability. An unavailable seed clears the old balance. The previous subscription and loads are cancelled and an obsolete sink can’t write into the new connection. The producer still owns the ordering of overlapping requests for the same identity.</p>
+<details class="api"><summary>Tracing a loadable source through its lifetime</summary><div class="api-body"><p>The first property read obtains the producer and its seed. Connection creates an iterator before the initial load. A producer that registers asynchronously needs to buffer or replay early events.</p><p>A bare <code>reload()</code> can join initial work. A reasoned reload forwards its reason even during that work. A failure retry requests <code>.reload(.userInitiated)</code>.</p><p>For a test, read the seed before connecting, then drive the stream through success, failure and reset. Check both the phase and the retained value after each step.</p></div></details>
 </section>
 <section>
-<h2 id="recovery"><span class="kicker">Part 5</span>What retry waits for</h2>
-<p id="reload">Retrying from visible failure content keeps that content in place until the next outcome. This avoids flashing a placeholder between identical failures. With a retained value, the summary can keep its own small indicator or warning visible beside the amount.</p>
-<div class="table-scroll" tabindex="0" role="region" aria-label="Load requests sent to a loadable producer"><table>
-<thead>
-<tr><th>Caller</th><th>Producer behavior</th></tr>
-</thead><tbody>
-<tr><td>First connection</td><td>Subscribe and request <code>.initial</code>.</td></tr>
-<tr><td>Bare <code>reload()</code></td><td>Join an initial load in flight. Otherwise a connected producer receives <code>.reload(.automatic)</code>.</td></tr>
-<tr><td><code>reload(.userInitiated)</code></td><td>Forward the reason even if initial work is still running.</td></tr>
-<tr><td>Failure retry</td><td>Use <code>.reload(.userInitiated)</code> on the same producer. Recreate an ended subscription first.</td></tr>
-</tbody></table></div>
-<p>Awaiting a reload waits for the producer’s loading method to return. Its stream can deliver the result later. If two requests can overlap, the producer owns their ordering. The last response to arrive need not represent the most recent request.</p>
-</section>
-<section>
-<h2 id="ordering"><span class="kicker">Part 6</span>The account changes</h2>
-<p>A switch to another account changes the connection identity. For a connected source, Ensemble cancels the previous connection’s work, applies the new producer’s availability and connects it for the new identity. A sink saved by the old producer can no longer update this destination. With no cached balance for the new account, retaining €42 would show someone else’s data.</p>
-<details class="api"><summary>Three places to look when a figure disappears</summary><div class="api-body"><p>Check <code>ViewData.latestValue</code> for the latest success. A reset clears it. An ordinary failure preserves it.</p><p>Inspect the builder’s <code>AsyncContentSource</code>. Redact <code>.placeholder</code> only. Redacting every source other than <code>.latest</code> hides retained data too.</p><p>Check the connection identity and the lifetime of the owning model. Releasing the owner cancels subscriptions and in-flight loads.</p></div></details>
-</section>
-<section>
-<h2 id="verdict"><span class="kicker">Part 7</span>Keep the payment decision explicit</h2>
-<p>A small view that performs a one-off request may only need a manually managed <code>ViewData</code>. A shared producer earns its place once there are several readers, automatic updates and an account switch that can happen between them.</p>
-<p>The summary can now show the most recent known balance with a refresh warning. The payment screen can insist on another check. Both can tell the truth about the same €42.</p>
+<h2 id="verdict"><span class="kicker">Part 9</span>Keep the useful parts of the screen</h2>
+<p>Ensemble earns its place when several regions have independent answers to “are we ready?” A short operation entirely owned by one button can stay local. The library doesn’t decide what information is fresh enough or how to persist it. A repository or a Continuum bucket can own those decisions.</p>
+<p>The next time a purchase arrives, the list can update, the badge can follow the same connection and the balance can stay exactly where the reader left it.</p>
 </section>
 </article>
+</div>
 <footer>
   <div class="foot-label">Source notes · Revised December 12, 2026</div>
   <p><a href="https://github.com/mtzaquia/ensemble/tree/v3.1.0">Ensemble</a> · Release 3.1.0. Reviewed the manifest, <a href="https://github.com/mtzaquia/ensemble/blob/v3.1.0/docs/source-backed-data.md">source-backed data guide</a>, <a href="https://github.com/mtzaquia/ensemble/tree/v3.1.0/Sources">source</a>, <a href="https://github.com/mtzaquia/ensemble/tree/v3.1.0/Tests">tests</a> and sample app. The two screens illustrate the policy choices in <a href="https://github.com/mtzaquia/ensemble/blob/v3.1.0/docs/presentation-policies.md">AsyncContent</a> and the loadable source tests. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="firma.html">How Firma keeps an error with the right guest →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="firma.html">Building a SwiftUI booking form with Firma →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>

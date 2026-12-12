@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>What Bifrost keeps when a request starts over — mz</title>
-<meta name="description" content="A mock can skip the network and still fail the request. Follow one catalog lookup through interceptors, a restart and the decoder.">
+<title>From a Swift value to an HTTP request with Bifrost — mz</title>
+<meta name="description" content="Search a book catalog, fetch a title and save it to a shelf. See how Swift values turn into HTTP requests, where shared policy belongs and how to test the whole trip without a server.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="What Bifrost keeps when a request starts over">
-<meta property="og:description" content="A mock can skip the network and still fail the request. Follow one catalog lookup through interceptors, a restart and the decoder.">
+<meta property="og:title" content="From a Swift value to an HTTP request with Bifrost">
+<meta property="og:description" content="Search a book catalog, fetch a title and save it to a shelf. See how Swift values turn into HTTP requests, where shared policy belongs and how to test the whole trip without a server.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 </head>
@@ -16,81 +16,153 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">❄️</span> &nbsp; <time datetime="2026-07-17">July 17, 2026</time> · 6 min read</div>
-    <h1>What Bifrost keeps when a request starts over</h1>
-    <p class="sub">A mock can skip the network and still fail the request. Follow one catalog lookup through interceptors, a restart and the decoder.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">❄️</span> &nbsp; <time datetime="2026-07-17">July 17, 2026</time> · 9 min read</div>
+    <h1>From a Swift value to an HTTP request with Bifrost</h1>
+    <p class="sub">Search a book catalog, fetch a title and save it to a shelf. See how Swift values turn into HTTP requests, where shared policy belongs and how to test the whole trip without a server.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-bifrost" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-bifrost)"/><g stroke="#a2dbff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M110 190 C110 10 304 10 304 190" /><path d="M128 190 C128 20 324 20 324 190" /><path d="M146 190 C146 30 344 30 344 190" /><path d="M164 190 C164 40 364 40 364 190" /><path d="M182 190 C182 50 384 50 384 190" /><path d="M200 190 C200 60 404 60 404 190" /><path d="M218 190 C218 70 424 70 424 190" /><path d="M59 190H480 M450 174L466 190 450 206" /><circle cx="88" cy="190" r="8" fill="#a2dbff"/><path d="M326 210H216l12 -10m-12 10l12 10" /></g></svg>
   <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/bifrost/releases/tag/v3.0.6">Release 3.0.6</a></span><span class="pill">Swift tools 6.2</span><span class="pill">iOS 17+ · macOS 11+</span><span class="pill">MIT License</span></div>
 </header>
 
 <main class="article">
+<div class="reading-layout">
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">The test that passed too early</a></li>
-    <li><a href="#model">Give the book ID one job</a></li>
-    <li><a href="#encoding">Inspect the assembled request</a></li>
+    <li><a href="#problem">The third endpoint changes the design</a></li>
+    <li><a href="#model">One endpoint, from query to result</a></li>
+    <li><a href="#encoding">An ID, a filter and a JSON body</a></li>
+    <li><a href="#service">Give the service one configuration</a></li>
+    <li><a href="#request-interceptors">Test right up to the wire</a></li>
+    <li><a href="#response-interceptors">Where HTTP ends and Swift begins</a></li>
     <li><a href="#pipeline">Let the first attempt fail</a></li>
     <li><a href="#restart">How much survives the loop?</a></li>
-    <li><a href="#edges">What a successful status buys</a></li>
-    <li><a href="#verdict">Keep the seam where the bug lives</a></li>
+    <li><a href="#edges">What to do when something goes wrong</a></li>
+    <li><a href="#verdict">The next book on the shelf</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>The test that passed too early</h2>
-<p class="lede">A catalog client asks for book 7. The test double returns a decoded book. The view looks right. Then the real service sends an error page with a perfectly ordinary HTTP response, and the app tries to decode the error as a book.</p>
-<p>The test answered a useful question about the view. It never went near the decision that failed. Where could we substitute a response and still run the code that decides whether that response is acceptable?</p>
-<p>Bifrost gives an endpoint a typed request and lets an interceptor supply the raw HTTP response. That places a useful seam between building the request and interpreting the reply. The same seam explains what happens when an attempt has to start over.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>The third endpoint changes the design</h2>
+<p class="lede">A search screen needs an array of books. The detail screen needs one book. The Save button needs to know whether the service accepted the change and can happily ignore the response body.</p>
+<p>The first time around, each screen can build a URL, call <code>URLSession</code> and decode the answer. By the third screen a change to the catalog’s language header means finding three requests. A change to the format of a book means wondering which of three decoders handled the last response.</p>
+<p>Bifrost gives the service and its endpoints different jobs. An <code>API</code> supplies configuration shared by the client. A <code>Requestable</code> describes one operation, including the type of its answer. An interceptor can participate in the journey between those two Swift values. Let’s start with the entire journey for a search.</p>
 </section>
 <section>
-<h2 id="model"><span class="kicker">Part 2</span>Give the book ID one job</h2>
-<p>This lookup puts the ID in the path. Notice the slightly suspicious method returning an empty array.</p>
+<h2 id="model"><span class="kicker">Part 2</span>One endpoint, from query to result</h2>
+<p>Imagine a service at a base URL ending in <code>/v1</code>. Its search endpoint accepts a topic and a page number and returns a JSON array. The example uses an injected URL so a test and an app can share the endpoint definitions.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Bifrost
 import Foundation
+struct Catalog: API {
+    let baseURL: URL
+    var requestInterceptors: [any RequestInterceptor] = []
+}
 struct Book: Decodable, Sendable {
+    let id: Int
     let title: String
 }
-struct BookByID: Requestable, Sendable {
+struct Search: Requestable, Sendable {
+    let topic: String
+    let page: Int
+    var path: String { "books" }
+    typealias Response = [Book]
+}
+func titles(in catalog: Catalog) async throws -&gt; [String] {
+    let results = try await catalog.response(
+        for: Search(topic: "maps", page: 1)
+    )
+    return results.map(\.title)
+}</code></pre>
+<p>Look at what the last function knows. It has a catalog, two search terms and a collection of books. Swift knows <code>results</code> is <code>[Book]</code> because the request says so. There’s no response type for a caller to pass incorrectly.</p>
+<p>The default method is GET. The encoded properties become query items named <code>topic</code> and <code>page</code>. Bifrost appends the path to the base URL, builds the URL request and hands it to the configured session. Given a successful response with a body like <code>[{"id":7,"title":"Field Atlas"}]</code>, the function returns one title.</p>
+</section>
+<section>
+<h2 id="encoding"><span class="kicker">Part 3</span>An ID, a filter and a JSON body</h2>
+<p>Tapping a result introduces a small ambiguity. The book ID is part of the path. Should it also appear in the query? The default GET encoder can only see that <code>id</code> is an encoded property. We can make the contract explicit by returning an empty list of endpoint query items.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 2"><code>struct BookByID: Requestable, Sendable {
     let id: Int
     var path: String { "books/\(id)" }
     func queryParameters() throws -&gt; [URLQueryItem] { [] }
     typealias Response = Book
 }
-struct Catalog: API {
-    let baseURL: URL
+struct SaveBook: Requestable, Sendable {
+    let bookID: Int
+    var path: String { "shelf" }
+    var method: HTTPMethod { .post }
+    var headerFields: [String: String] {
+        ["Content-Type": "application/json"]
+    }
+    typealias Response = EmptyResponse
 }
-func book(at base: URL) async throws -&gt; Book {
-    try await Catalog(baseURL: base).response(for: BookByID(id: 7))
+func saveFirstResult(in catalog: Catalog) async throws {
+    let books = try await catalog.response(for: Search(topic: "maps", page: 1))
+    guard let first = books.first else { return }
+    let book = try await catalog.response(for: BookByID(id: first.id))
+    _ = try await catalog.response(for: SaveBook(bookID: book.id))
 }</code></pre>
-<p>The return type follows from <code>BookByID.Response</code>. The empty query is equally deliberate. With the default GET conversion, stored properties that participate in encoding become query items. Computing a path from <code>id</code> doesn’t remove it from that representation. Without the override the request can send the same ID twice, once in the path and again as <code>?id=7</code>.</p>
+<p>The first request searches. The second reads a single representation. The third sends the ID in a JSON body and asks only for an accepted response. <code>EmptyResponse</code> skips decoding. Status validation and response interception still run, so a failed save can’t pass silently through that choice.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Defaults for a request with encoded properties"><table>
+<thead>
+<tr><th>Method</th><th>Query items</th><th>Body</th></tr>
+</thead><tbody>
+<tr><td>GET</td><td>From a keyed JSON object. Arrays repeat the item name.</td><td>None</td></tr>
+<tr><td>POST, PUT, PATCH</td><td>None from the endpoint by default.</td><td>JSON using the API encoder</td></tr>
+<tr><td>DELETE</td><td>None from the endpoint by default.</td><td>None</td></tr>
+</tbody></table></div>
+<p>Query items already in the base URL come first, followed by shared API items and finally the endpoint’s own items. Duplicate names survive. Returning <code>[]</code> from <code>BookByID</code> therefore leaves service-wide parameters alone. Set a JSON content type explicitly where the service requires one.</p>
 </section>
 <section>
-<h2 id="encoding"><span class="kicker">Part 3</span>Inspect the assembled request</h2>
-<p>An API may already have query items in its base URL. Bifrost appends the API’s shared items and then the endpoint’s own items, preserving duplicate names. A multi-select filter can legitimately send a repeated parameter. Treating the query as a dictionary would change its meaning.</p>
-<p id="request-interceptors">The request interceptor sees both the original typed value and the assembled <code>URLRequest</code>. For a test it can select just this endpoint and supply a deliberately unsuccessful response.</p>
-<pre tabindex="0" role="region" aria-label="Swift example 2"><code>struct CatalogUnavailable: RequestInterceptor {
+<h2 id="service"><span class="kicker">Part 4</span>Give the service one configuration</h2>
+<p>A catalog used in several features can share a session, encoder, decoder and a default query. A custom <code>urlSession</code> can bring its own configuration. <code>jsonDecoder</code> is a natural home for a common date strategy. <code>jsonEncoder</code> controls ordinary JSON bodies. The default GET conversion has its own rules, so if the server expects a particular query spelling, inspect the actual URL.</p>
+<p>A request-specific header belongs on that request. A language preference that follows the reader around the entire catalog is a good candidate for a request interceptor.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 3"><code>struct Language: RequestInterceptor {
+    let value: String
     func intercept&lt;R: Requestable&gt;(
         _ context: inout InterceptionContext&lt;R&gt;
     ) async throws -&gt; InterceptionResult&lt;InterceptedResponse&gt; {
-        guard context.request is BookByID,
-              let url = context.urlRequest.url,
-              let response = HTTPURLResponse(
-                  url: url, statusCode: 503,
-                  httpVersion: nil, headerFields: nil
-              ) else { return .continue }
-        return .return(InterceptedResponse(
-            body: Data("Unavailable".utf8), httpResponse: response
-        ))
+        context.urlRequest.setValue(value, forHTTPHeaderField: "Accept-Language")
+        return .continue
     }
 }</code></pre>
-<p id="response-interceptors">Install it in the API’s <code>requestInterceptors</code> array. A match skips the remaining request interceptors and transport. Response interceptors still receive the 503. If they let it through unchanged, status validation throws <code>BifrostError.unsuccessfulStatusCode(503)</code> before the decoder sees that text.</p>
 </section>
 <section>
-<h2 id="pipeline"><span class="kicker">Part 4</span>Let the first attempt fail</h2>
+<h2 id="request-interceptors"><span class="kicker">Part 5</span>Test right up to the wire</h2>
+<p>Interceptors run in their declared order. Each request interceptor sees both the original typed input and a mutable <code>URLRequest</code> with its method, path, body and headers already applied. We can use that to exercise the previous example without contacting a server.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 4"><code>struct SearchFixture: RequestInterceptor {
+    func intercept&lt;R: Requestable&gt;(
+        _ context: inout InterceptionContext&lt;R&gt;
+    ) async throws -&gt; InterceptionResult&lt;InterceptedResponse&gt; {
+        guard context.request is Search,
+              let url = context.urlRequest.url,
+              context.urlRequest.value(forHTTPHeaderField: "Accept-Language") == "en",
+              let response = HTTPURLResponse(
+                  url: url, statusCode: 200,
+                  httpVersion: nil, headerFields: nil
+              ) else { throw URLError(.badURL) }
+        let json = #"[{"id":7,"title":"Field Atlas"}]"#
+        return .return(InterceptedResponse(
+            body: Data(json.utf8), httpResponse: response
+        ))
+    }
+}
+func previewTitles() async throws -&gt; [String] {
+    let catalog = Catalog(
+        baseURL: URL(string: "https://example.com/v1")!,
+        requestInterceptors: [Language(value: "en"), SearchFixture()]
+    )
+    return try await titles(in: catalog)
+}</code></pre>
+<p>Run <code>try await previewTitles()</code> and you should get <code>["Field Atlas"]</code>. Reverse the two interceptors and the fixture throws before the language header is installed. The fixture deliberately rejects everything it doesn’t recognise so the example can’t fall through to a real network call.</p>
+</section>
+<section>
+<h2 id="response-interceptors"><span class="kicker">Part 6</span>Where HTTP ends and Swift begins</h2>
+<p>The fixture supplied bytes and an HTTP response. Bifrost sends them through the same response chain as a reply from <code>URLSession</code>. Response interceptors can inspect the status and headers or replace the body before validation. Only after they finish does the library check the final status and decode the request’s associated response type.</p>
+<p>Try changing the fixture’s status to 503 and leaving the perfectly good book in the body. The caller gets <code>BifrostError.unsuccessfulStatusCode(503)</code>. Now restore 200 and change the JSON array to a single object. The HTTP part succeeds and decoding fails. These failures have different owners, and the difference is useful when reporting a bug to a service team.</p>
+</section>
+<section>
+<h2 id="pipeline"><span class="kicker">Part 7</span>Let the first attempt fail</h2>
 <p>Imagine a service that can serve two catalog revisions. For this read the app can try a fallback revision once after a 503. A request interceptor reads the current selection and writes a header on every attempt. A response interceptor updates the selection and returns <code>.restart</code>.</p>
-<p>Step through the request, then switch to the mock and repeat. Unlike the fixed 503 example above, this fixture is scripted to return a valid book for the second revision. Try failing transport as a third path.</p>
+<p>Step through the request, then switch to the mock and repeat. This time we’re fetching book 7, and the fixture is scripted to return a valid book for the second revision. Try failing transport as a third path.</p>
 <div class="widget" id="bifrost-model" role="group" aria-labelledby="bifrost-question">
   <div class="widget-title" id="bifrost-question">Model · Which work does a restart repeat?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
@@ -104,7 +176,7 @@ func book(at base: URL) async throws -&gt; Book {
 <p>A mock can exercise the entire recovery decision with zero transport calls. A thrown transport error takes a shorter path. There’s no HTTP status to interpret, so response interception never starts.</p>
 </section>
 <section>
-<h2 id="restart"><span class="kicker">Part 5</span>How much survives the loop?</h2>
+<h2 id="restart"><span class="kicker">Part 8</span>How much survives the loop?</h2>
 <p>A restart builds a fresh URL request from the original Swift value. The mutation that put <code>v1</code> in a header belonged to one attempt. The revision selection lives outside that request. On the second pass the interceptor reads <code>v2</code> and writes the new header. A policy that only changes the discarded request would keep sending the old selection.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="What interceptor results mean in each phase"><table>
 <thead>
@@ -118,20 +190,21 @@ func book(at base: URL) async throws -&gt; Book {
 <p class="callout warn">Bifrost supplies no restart limit. Keep a bound for the logical operation and arrange for the policy to stop or throw. A single shared Boolean across unrelated lookups can let one reader consume someone else’s retry.</p>
 </section>
 <section>
-<h2 id="edges"><span class="kicker">Part 6</span>What a successful status buys</h2>
-<p>The final status must be in <code>200..&lt;400</code>. A response delivered to the client with status 304 passes that check. If it has no body and the endpoint expects <code>Book</code>, decoding can still fail. A conditional request needs a plan for obtaining the previously stored representation.</p>
-<details class="api"><summary>Other defaults worth testing at the boundary</summary><div class="api-body"><p>The default GET encoder expects a keyed object. Arrays produce repeated items. POST, PUT and PATCH use the API’s JSON encoder for the body. DELETE adds neither a query nor a body by default.</p><p>Set the content type explicitly when the service expects one. For a successful operation without a payload, <code>EmptyResponse</code> skips JSON decoding after the status check.</p><p>Transport and interceptor errors propagate. Keep cancellation distinct from a service response when deciding what to retry.</p></div></details>
+<h2 id="edges"><span class="kicker">Part 9</span>What to do when something goes wrong</h2>
+<p>Transport failures never enter response interception. Encoding errors, thrown interceptor errors, cancellation and decoding failures can all reach the caller. A successful status in <code>200..&lt;400</code> still needs a body that matches the requested type unless you chose <code>EmptyResponse</code>.</p>
+<details class="api"><summary>How to follow one request during development</summary><div class="api-body"><p><code>Bifrost.debug = .normal</code> enables lifecycle events in a debug build. A restart keeps the trace identifier while advancing the attempt number.</p><p>Trace output can contain sensitive URLs, headers and bodies. Use it only with suitable test data in a trusted debugging environment. Logging is off by default.</p><p>Use the request’s <code>bodyParameters(_:)</code> for a custom representation. For an unusual GET query, override <code>queryParameters()</code> and check the URL in a fixture.</p></div></details>
 </section>
 <section>
-<h2 id="verdict"><span class="kicker">Part 7</span>Keep the seam where the bug lives</h2>
-<p>Returning a decoded book remains a good way to test a view. Testing the client calls for a raw response with an awkward status and an even less cooperative body. That test exercises the boundary that decides whether there is a book to show.</p>
-<p>This arrangement works well for typed JSON endpoints with shared response policy. Before extending the catalog fallback to a purchase, decide whether the service can safely receive the same operation twice. Rebuilding the request is easy. Knowing what the first attempt did is the part the application still owns.</p>
+<h2 id="verdict"><span class="kicker">Part 10</span>The next book on the shelf</h2>
+<p>The next endpoint might recommend related books. The service already knows how to reach the catalog, request the right language and interpret its JSON. The new request needs to explain what identifies a book, how to encode that input and what comes back.</p>
+<p>That’s a useful division for an app with a family of JSON endpoints. For a single download, the session itself may be enough. And before extending the catalog’s retry policy to Save, decide whether the service can safely receive the same operation twice. A typed answer can tell you what was returned. It can’t tell you what happened on the server when a connection disappeared.</p>
 </section>
 </article>
+</div>
 <footer>
   <div class="foot-label">Source notes · Revised December 12, 2026</div>
   <p><a href="https://github.com/mtzaquia/bifrost/tree/v3.0.6">Bifrost</a> · Release 3.0.6. Reviewed the manifest, <a href="https://github.com/mtzaquia/bifrost/blob/v3.0.6/docs/interceptors.md">interceptor guide</a>, <a href="https://github.com/mtzaquia/bifrost/tree/v3.0.6/Sources">source</a>, <a href="https://github.com/mtzaquia/bifrost/tree/v3.0.6/Tests">tests</a> and sample app. The model follows Bifrost’s mocked-response, status and restart tests. It uses fictional responses and makes no HTTP requests. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="departure.html">How Departure keeps a sheet alive when its presenter leaves →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="departure.html">Mapping a SwiftUI app with Departure →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>

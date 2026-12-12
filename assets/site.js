@@ -19,7 +19,9 @@
 
 /* Mark the section being read. Fragment links also work without scripts. */
 (() => {
-  const links = [...document.querySelectorAll(".toc a")];
+  const toc = document.querySelector(".toc");
+  if (!toc) return;
+  const links = [...toc.querySelectorAll("a")];
   const heads = links.map(a => document.getElementById(a.hash.slice(1)));
   if (!heads.length) return;
   let active;
@@ -30,6 +32,13 @@
     if (active) active.removeAttribute("aria-current");
     link.setAttribute("aria-current", "location");
     active = link;
+
+    // On short screens, scroll only the contents list. Keep keyboard focus in view.
+    if (toc.scrollHeight <= toc.clientHeight || toc.matches(":focus-within")) return;
+    const top = link.offsetTop;
+    const bottom = top + link.offsetHeight;
+    if (top < toc.scrollTop) toc.scrollTop = top;
+    else if (bottom > toc.scrollTop + toc.clientHeight) toc.scrollTop = bottom - toc.clientHeight;
   }
   addEventListener("scroll", mark, { passive:true });
   addEventListener("resize", mark);

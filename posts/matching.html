@@ -3,117 +3,152 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>What a free spot means in Matching — mz</title>
-<meta name="description" content="Ten spaces, nine names, one person waiting. Try joining a football match before the queue clears, then see what 1,613 participation records can tell us about the games.">
+<title>How Matching gets ten friends to the pitch on two free tiers — mz</title>
+<meta name="description" content="The group chat is great until somebody drops out. Here’s how we built a small football app around the person organising the game and kept it running on the free plans from Vercel and Supabase.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="What a free spot means in Matching">
-<meta property="og:description" content="Ten spaces, nine names, one person waiting. Try joining a football match before the queue clears, then see what 1,613 participation records can tell us about the games.">
+<meta property="og:title" content="How Matching gets ten friends to the pitch on two free tiers">
+<meta property="og:description" content="The group chat is great until somebody drops out. Here’s how we built a small football app around the person organising the game and kept it running on the free plans from Vercel and Supabase.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
+<style>
+  #matching-model .pitch { padding:1rem; margin-bottom:1rem; color:#f3fff2; background:#123e36; border-radius:6px }
+  #matching-model .fixture { display:flex; flex-wrap:wrap; justify-content:space-between; gap:.3rem; font:600 .85rem/1.35 var(--mono); margin-bottom:.8rem }
+  #matching-model .shirts { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.55rem; padding:.9rem; border:1px solid #85bfa7; border-radius:4px; background:linear-gradient(transparent 49.5%,#85bfa7 49.5% 50.5%,transparent 50.5%) }
+  #matching-model .shirts span { text-align:center; font-size:.85rem; font-weight:650; color:#123e36; background:#e8f5de; padding:.48rem 0; border-radius:5px; border:1px solid transparent }
+  #matching-model .shirts .last-player { background:#ffc775 }
+  #matching-model .shirts .vacant { color:#fff; background:#123e36; border:1px dashed #fff }
+  @media (max-width:480px) {
+    #matching-model .pitch { padding:.65rem }
+    #matching-model .shirts { gap:.45rem .25rem; padding:.6rem .3rem }
+    #matching-model .shirts span { font-size:.78rem }
+  }
+</style>
 </head>
-
 <body>
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">⚽️</span> &nbsp; <time datetime="2026-07-18">July 18, 2026</time> · 7 min read</div>
-    <h1>What a free spot means in Matching</h1>
-    <p class="sub">Ten spaces, nine names, one person waiting. Try joining a football match before the queue clears, then see what 1,613 participation records can tell us about the games.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">⚽️</span> &nbsp; <time datetime="2026-07-18">July 18, 2026</time> · 10 min read</div>
+    <h1>How Matching gets ten friends to the pitch on two free tiers</h1>
+    <p class="sub">The group chat is great until somebody drops out. Here’s how we built a small football app around the person organising the game and kept it running on the free plans from Vercel and Supabase.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-matching" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-matching)"/><g stroke="#abe887" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="100" y="30" width="340" height="192" rx="2" fill="#122b36"/><circle cx="270" cy="126" r="37" fill="#122b36"/><path d="M270 30V222 M100 68h58v116h-58 M440 68h-58v116h58" /><circle cx="134" cy="127" r="9" fill="#abe887"/><circle cx="190" cy="81" r="9" fill="#abe887"/><circle cx="190" cy="164" r="9" fill="#abe887"/><circle cx="232" cy="120" r="9" fill="#abe887"/><circle cx="280" cy="68" r="9" fill="#abe887"/><path d="M400 119l16 16m0-16l-16 16" stroke-width="4"/><path d="M342 73l16 16m0-16l-16 16" stroke-width="4"/><path d="M342 156l16 16m0-16l-16 16" stroke-width="4"/><path d="M300 124l16 16m0-16l-16 16" stroke-width="4"/><path d="M252 176l16 16m0-16l-16 16" stroke-width="4"/><circle cx="474" cy="90" r="8" fill="#122b36"/><circle cx="474" cy="126" r="8" fill="#122b36"/><circle cx="474" cy="162" r="8" fill="#122b36"/></g></svg>
   <div class="meta-row"><span class="pill">Source ed1b898</span><span class="pill">Next.js 15 · React 19</span><span class="pill">Postgres · Supabase</span><span class="pill">Measured December 12, 2026</span></div>
 </header>
 
 <main class="article">
+<div class="reading-layout">
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">Nine out of ten</a></li>
-    <li><a href="#product">Try the same request twice</a></li>
-    <li><a href="#data">The decision belongs at the write</a></li>
-    <li><a href="#usage">What the records leave out</a></li>
-    <li><a href="#phone">A vacancy reaches a phone</a></li>
-    <li><a href="#stack">A goal can count before we know who scored</a></li>
-    <li><a href="#lessons">The useful answer at four o’clock</a></li>
+    <li><a href="#problem">Who’s got the bibs?</a></li>
+    <li><a href="#product">One link for Thursday</a></li>
+    <li><a href="#mobile">On the way to the pitch</a></li>
+    <li><a href="#push">Who needs to hear about it?</a></li>
+    <li><a href="#usage">What people came back for</a></li>
+    <li><a href="#stack">What a tap costs</a></li>
+    <li><a href="#data">Spend the detail where it helps</a></li>
+    <li><a href="#fresh">Which numbers can wait?</a></li>
+    <li><a href="#lessons">Back in the chat</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>Nine out of ten</h2>
-<p class="lede">At lunchtime the five-a-side game is full. Jo is waiting. At four, a regular drops out and Rae opens the invitation for the first time. The page has room for ten names and only nine are on it. Can Rae play?</p>
-<p>A count can tell Rae there’s a vacancy. To decide who can take it, Matching needs one more fact. Was this person already waiting when they asked to join?</p>
-<p>That question shaped a surprisingly useful distinction in this little football app. The database keeps one current participation record per player and match. It can compare a proposed change with the previous state of that record. Once it accepts the change, some of the evidence you might want for tomorrow’s analytics is gone.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>Who’s got the bibs?</h2>
+<p class="lede">The first nine players are easy. It’s the tenth one who gets you. Someone says they can bring a friend, a regular gives the message a thumbs-up, and now you have either nine, ten or eleven people for a pitch you’ve already paid for.</p>
+<p>So you scroll back up, copy the last list of names, add the friend, paste the list back into the chat and ask everyone to check it. Somebody replies to the old list.</p>
+<p>I like the group chat. It’s where we decide whether it’s too wet to play and where we argue about the teams afterwards. I wanted to give the organiser one link they could send on Monday that would still have the right names on Thursday.</p>
+<p>That link became Matching. Keeping it useful meant making it easy to open again and again. Keeping a hobby project on the free plans at Vercel and Supabase meant being quite particular about what happens every time someone does.</p>
 </section>
 <section>
-<h2 id="product"><span class="kicker">Part 2</span>Try the same request twice</h2>
-<p>The model below isolates the enrolment rule for an open match with a waitlist and ten places. Assume both players are eligible to participate and that the requests arrive one at a time. Have a player leave, then let Rae try to join. Before Jo acts, let Rae try again.</p>
+<h2 id="product"><span class="kicker">Part 2</span>One link for Thursday</h2>
+<p>Imagine you’ve booked the usual pitch for eight. You set the time, venue, minimum number of players and capacity. Most weeks you share it with the same group. This week two regulars are away, so you allow people with the link to join and let players invite a friend.</p>
+<p>The minimum and the maximum answer different questions. Do we have enough people to go ahead? Do we have room for one more? The organiser can see when the minimum is reached and confirm the game. A player arriving after the last place goes can still put their name down if waiting is enabled.</p>
+<p>Try running Thursday’s game below. Sam takes the tenth place. Confirm the game, let Jo join the waitlist and see what the organiser can do when Sam has to leave.</p>
 <div class="widget" id="matching-model" role="group" aria-labelledby="matching-question">
-  <div class="widget-title" id="matching-question">Model · Who can take the open spot?</div>
+  <div class="widget-title" id="matching-question">Model · Can we still play five-a-side?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
   <div class="widget-body" hidden>
-
-    <dl class="meter"><div><dt>Enrolled</dt><dd></dd></div><div><dt>Waiting</dt><dd></dd></div><div><dt>Jo’s status</dt><dd></dd></div><div><dt>Rae’s status</dt><dd></dd></div></dl>
-    <div class="btn-row"><button type="button" class="ctl">One player leaves</button><button type="button" class="ctl">Rae tries to join</button><button type="button" class="ctl">Jo claims a spot</button><button type="button" class="ctl">Reset</button></div>
+    <div class="pitch" aria-hidden="true">
+      <div class="fixture">Thursday · 20:00 <span>Pitch 2</span></div>
+      <div class="shirts"><span>Ari</span><span>Lou</span><span>Ren</span><span>Bo</span><span>Ali</span><span>Mo</span><span>Bea</span><span>Jay</span><span>Kit</span><span class="last-player">Open</span></div>
+    </div>
+    <dl class="meter"><div><dt>Line-up</dt><dd></dd></div><div><dt>Match</dt><dd></dd></div><div><dt>Jo</dt><dd></dd></div><div><dt>Waitlist</dt><dd></dd></div></dl>
+    <div class="btn-row"><button type="button" class="ctl">Sam joins</button><button type="button" class="ctl">Step back</button><button type="button" class="ctl">Reset</button></div>
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>The first request puts Rae on the waitlist. The second can succeed because Rae is now a waiting player. These are requests at the database boundary. The model leaves out the page’s own eligibility checks. Jo could have taken the place in between. The trigger distinguishes someone already waiting from a newcomer. It doesn’t compare the two players’ positions in a queue.</p>
-<p>This matters for the words on the button. “Join the waitlist” is a promise the app can keep. “You’re next” would require a stronger rule. If the club wanted strict arrival order, the write would need to choose an eligible person by order and protect that decision against competing claims.</p>
+<p>The moment I’d design around is the one just before Jo gets in. The booking is confirmed. There are nine people playing. Jo is still waiting. All three things are true, and each tells somebody what to do next.</p>
+<p>The organiser can check that Jo is still up for it before moving them into the line-up. A notice period can limit how late an enrolled player can leave on their own. Those two small controls leave room for the conversation that actually sorts things out.</p>
 </section>
 <section>
-<h2 id="data"><span class="kicker">Part 3</span>The decision belongs at the write</h2>
-<p>A match page can be open on several phones at once. One phone may still be showing a full game while another is already displaying a vacancy. Matching reads the match details, enrolled players and waiting players together. That helps the phone draw a sensible button. The database checks the proposed enrolment when it arrives.</p>
-<div class="table-scroll" tabindex="0" role="region" aria-label="Enrolment decisions in the database"><table>
+<h2 id="mobile"><span class="kicker">Part 3</span>On the way to the pitch</h2>
+<p id="phone">When the link opens on the tram, the questions have changed. Where exactly is this place? Did I pay? Which colour shirt am I supposed to bring?</p>
+<p>The match page has the venue, a calendar action and the line-up. The organiser can split the players into teams and make the split visible. If there’s a payment link, an enrolled player can open it, come back and confirm they’ve paid. That last tap is a report from the player. Matching doesn’t settle the payment or check a bank account.</p>
+<p>There’s a practical reason for keeping it on the web. The friend who’s filling in for one evening can follow the same link as everyone else. A regular can install Matching on their home screen. The installed app opens straight to the dashboard.</p>
+<p>In the week ending July 18, 2026, Vercel counted 176 visitors and 447 page views. <strong>92% of visitors were on mobile.</strong> A button at the bottom of the screen was worth getting right. The installed layout makes room for the phone’s home indicator underneath the tab bar. In a browser tab we cap that extra padding so the browser chrome and our own controls don’t take up half the pitch.</p>
+</section>
+<section>
+<h2 id="push"><span class="kicker">Part 4</span>Who needs to hear about it?</h2>
+<p>Sam dropping out is a good reason to interrupt the organiser. It’s a poor reason to buzz nine other pockets. Changing kick-off from eight to seven is the opposite. Now every enrolled player needs to know.</p>
+<p>Matching uses web push for people who opt in. A new group game can go to the group’s subscribers. A time change goes to subscribed players in the line-up. When a player withdraws themselves, the organiser can get a heads-up with a link back to the match. Opening the alert takes them to the current list, even if somebody has already filled the vacancy.</p>
+<p>The same decision keeps delivery work small. The notification route asks Postgres for the match and the subscriptions for that audience together. It loads translations once for each language represented in the batch. Ten people sharing one language need ten deliveries if they each have one subscribed device, but only one set of translated messages.</p>
+</section>
+<section>
+<h2 id="usage"><span class="kicker">Part 5</span>What people came back for</h2>
+<p>On December 12, 2026, we counted 120 ordinary matches created through the previous day. Of those, <strong>108 belonged to a group</strong> and <strong>85 allowed joining by link</strong>. Those sets overlap. The familiar group and the occasional substitute belong in the same game.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Matching activity through December 11, 2026"><table>
 <thead>
-<tr><th>State at the write</th><th>Outcome of a request to enrol</th></tr>
+<tr><th>What we counted</th><th>What it means</th></tr>
 </thead><tbody>
-<tr><td>Full, waiting enabled</td><td>Store the player as waitlisted.</td></tr>
-<tr><td>Full, waiting disabled</td><td>Reject the request.</td></tr>
-<tr><td>Space, nobody waiting</td><td>Accept enrolment.</td></tr>
-<tr><td>Space, someone waiting</td><td>Allow a waiting player to move in. Put a newcomer on the list.</td></tr>
+<tr><td>229 players</td><td>Distinct players with a participation record, including people who waited or withdrew.</td></tr>
+<tr><td>1,613 participation records</td><td>One record per player and match. Changing status updates that record.</td></tr>
+<tr><td>95 matches</td><td>Had at least one participation record marked as withdrawn when counted.</td></tr>
+<tr><td>37 matches</td><td>Had a payment link attached.</td></tr>
 </tbody></table></div>
-<p>A Postgres trigger runs before the insert or update. When a record enters the enrolled state it checks current counts, the match settings and, for an update, the previous status. That last check is why refreshing an invitation and counting the visible shirts can’t substitute for making the request.</p>
-<p class="callout warn">These are the rules for a single decision. Reading a count inside a trigger alone doesn’t prove that two simultaneous writers can never claim the last place. The model makes no concurrency guarantee.</p>
+<p>That third row is the one I keep coming back to. There’s no way to tell from a final list how many messages it took to find a replacement. But a change of plans was common enough to deserve as much attention as the big Join button.</p>
 </section>
 <section>
-<h2 id="usage"><span class="kicker">Part 4</span>What the records leave out</h2>
-<p>On December 12, 2026, the database held 120 ordinary matches created before midnight UTC at the start of that day. Of those, 108 belonged to a group. All 120 allowed a waitlist. Participation records covered 118 matches and 229 distinct players.</p>
-<div class="table-scroll" tabindex="0" role="region" aria-label="Participation records created through December 11, 2026 UTC, by current status"><table>
+<h2 id="stack"><span class="kicker">Part 6</span>What a tap costs</h2>
+<p>We host the Next.js app on Vercel. Supabase runs Postgres and handles sign-in. These two free plans put pressure on different parts of a visit. A server render takes work on Vercel. Sending rows from Supabase uses data transfer. Moving a large query into a database function can reduce the number of calls while still sending exactly the same amount of data.</p>
+<p>The first version of the dashboard is a good example. It fetched the groups I belonged to, the groups I’d created, matches connected to those groups and the IDs of matches I’d joined. Sometimes it needed another trip for those matches. Then the server had to get rid of duplicates.</p>
+<p>All I wanted to know was whether I was playing on Thursday.</p>
+</section>
+<section>
+<h2 id="data"><span class="kicker">Part 7</span>Spend the detail where it helps</h2>
+<p>Today the dashboard asks <code>get_upcoming_matches</code> for cards. Each has enough information to show the venue, kick-off, numbers and my own status. Postgres can count the players where the rows already live. There’s a separate check for whether I can create a match. Adding another card doesn’t mean fetching another squad.</p>
+<p>Tap Thursday and the calculation changes. This is precisely where I want all ten names. <code>get_match_details</code> brings back the organiser, venue and player lists together. The signed-in page and its metadata can share the same lookup within that render. Another player opening the link gets their own request.</p>
+<p>A shared link has a third audience. A signed-out visitor only needs a preview. <code>get_match_metadata</code> can answer with timing, status and a few flags. Building that little card doesn’t require shipping the line-up.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Postgres statement statistics for three Matching reads"><table>
 <thead>
-<tr><th>Status when queried</th><th>Player–match records</th></tr>
+<tr><th>Read</th><th>Calls</th><th>Mean database time</th></tr>
 </thead><tbody>
-<tr><td>Enrolled</td><td>1,314</td></tr>
-<tr><td>Withdrew</td><td>245</td></tr>
-<tr><td>Waitlisted</td><td>54</td></tr>
-<tr><td>Total</td><td>1,613</td></tr>
+<tr><td>Match detail</td><td>34,025</td><td>15.8 ms</td></tr>
+<tr><td>Match preview metadata</td><td>27,121</td><td>9.4 ms</td></tr>
+<tr><td>Upcoming matches</td><td>16,364</td><td>8.9 ms</td></tr>
 </tbody></table></div>
-<p>There were still waitlisted records on 33 matches. The word “still” does a lot of work. If Jo moved from waiting to enrolled in the example, the query would count Jo among the 1,314. A match with nobody left on the waiting list could have filled several places from it. And these totals include past games. Fifty-four people aren’t necessarily waiting for a game this afternoon.</p>
-<p>For the 30 complete UTC days from November 12 through December 11, 97 newly created participation records linked 72 players to seven matches. Eighteen players appeared in at least two of those matches. This measures repeated sign-up activity. It can’t establish who turned up, how many times someone changed their mind or how long anyone waited.</p>
-<p>How often did a withdrawal lead to a successful invitation? Answering that would require preserving the sequence of changes. Before paying the privacy and storage cost of an event history, I’d want to know what an organiser would do differently with the answer.</p>
+<p>These are Postgres statement counts since the April 2025 reset, measured on December 12, 2026. They include repeat requests. The timings cover database execution alone. What surprised me was how often the little preview query ran. That’s more calls than the upcoming list got. A preview is easy to overlook when you’re busy measuring the page it links to.</p>
+<p>For a sense of scale, the Supabase dashboard reported <strong>33 MB of egress from June 25 through July 18, 2026</strong>. That’s a historical reading for the project. It can’t tell us how many bytes any one change saved, or what a busier month will cost.</p>
 </section>
 <section>
-<h2 id="phone"><span class="kicker">Part 5</span>A vacancy reaches a phone</h2>
-<p id="push">A withdrawal can trigger a push to the organiser. When a participant withdraws themselves, the notification handler looks up the match owner’s subscriptions and skips the alert if the owner was the one who left. It formats the match time for the message and includes a link back to the match. The owner can tap the alert long after somebody else has filled the spot.</p>
-<p id="mobile">The match page has to work just as well when opened from that alert as when it’s already on screen. In the installed web app, bottom navigation allows at least a quarter rem of padding or the device’s bottom safe area, whichever is larger. In a browser tab the extra padding is capped at a quarter rem. The same link can open in two different layouts.</p>
-<p>The useful thing about a push in this flow is its destination. It gets the organiser back to the current list, where they can see whether there’s still a problem to solve.</p>
+<h2 id="fresh"><span class="kicker">Part 8</span>Which numbers can wait?</h2>
+<p>A small “Did you know?” card sometimes shows how many games or players Matching has. It would be a little absurd to count every player in the app each time someone checked who was bringing the bibs.</p>
+<p>We choose the tip first. Only two of the six tips need statistics. For those, Postgres returns two rounded totals and Next.js can reuse the result with a 30-day revalidation interval. If the lookup fails, the page shows a different tip. Nobody’s game depends on that number.</p>
+<p>A tournament scoreboard is the other extreme. We added one-day tournaments, and for someone standing beside the pitch it’s entirely reasonable to keep the live view open. Once a minute that view checks whether the tab is visible and the event is in its scheduled window before asking for a refresh. A hidden tab skips the refresh.</p>
+<details class="api"><summary>Where the free tiers still feel the pressure</summary><div class="api-body"><p>A visible live view can ask for as many as 60 route refreshes in an hour. When no end time is set, the refresh window runs for 24 hours from the start. The next thing I’d measure is how much of that response changes when one team scores.</p><p>The dashboard’s list and creation-permission reads still run in sequence. Running them together could cut waiting time while leaving the number of calls untouched.</p><p>The service worker handles push. It doesn’t keep a shared copy of signed-in pages. The long-lived cache is a good fit for a rounded site total and a bad fit for a player’s place on Thursday’s team.</p></div></details>
 </section>
 <section>
-<h2 id="stack"><span class="kicker">Part 6</span>A goal can count before we know who scored</h2>
-<p>Matching now also supports one-day tournaments. A fixture belongs to the competition, with two teams and a result. It lives outside the ordinary match sign-up flow. A roster member can be a guest without an account. Treating every name on the team sheet as another ordinary participation record would distort the numbers above.</p>
-<p>Suppose a completed fixture ends 2–1. The organiser can enter the result with only two goals assigned to players. The standings can use the score immediately. The competition summary holds back its leading scorers until every goal in every completed fixture has been accounted for.</p>
-<p>An own goal can complete the accounting. It contributes to the opposing side’s score and earns no credit in the individual ranking. The result writer also rejects attributions that exceed a side’s score. Here the team result and the individual ranking have different requirements for completeness.</p>
-<details class="api"><summary>What the app can answer from a snapshot</summary><div class="api-body"><p>The match page can show enrolled and waiting participants. The next write decides whether a particular claim is eligible.</p><p>The standings can include a completed score. The competition summary checks goal coverage separately before displaying up to three leading scorers.</p><p>Counts by creation date describe records that remain in the database. A change to an older row doesn’t create a new sign-up for this report.</p></div></details>
-</section>
-<section>
-<h2 id="lessons"><span class="kicker">Part 7</span>The useful answer at four o’clock</h2>
-<p>An organiser planning tonight’s game needs a short list of people who can still take a place. A season report might need a history of everyone who ever waited. Retaining enough information for the first question makes the product useful while collecting relatively little for the second.</p>
-<p>For Rae, the best answer is the outcome of that particular request. For the person writing the next usage report, the important thing is knowing which version of Rae’s story survived.</p>
+<h2 id="lessons"><span class="kicker">Part 9</span>Back in the chat</h2>
+<p>The nicest version of Thursday evening is quite uneventful. Sam lets us know in time. Jo takes the spot. The person who paid for the pitch can see who’s marked their share as paid. Nobody has to post a fresh list.</p>
+<p>There’s still one question in the chat. Who’s got the bibs?</p>
+<p>I’m happy to leave that one there.</p>
 </section>
 </article>
+</div>
 <footer>
   <div class="foot-label">Source notes · Revised December 12, 2026</div>
-  <p><a href="https://www.matching-app.eu/">Matching</a> · Private application source ed1b898, deployed November 23, 2026. Reviewed the match page, database functions, tournament summary and tests. Aggregate counts queried December 12, 2026 in Supabase cover surviving records created before December 12 at 00:00 UTC. The 30-day window begins November 12 at 00:00 UTC. Only totals were returned. No names, identifiers, private links or individual histories appear here. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="bifrost.html">What Bifrost keeps when a request starts over →</a></nav>
+  <p><a href="https://www.matching-app.eu/">Matching</a> · Private source ed1b898, deployed November 23, 2026. Reviewed match screens, database functions, notification delivery and tournament tests. Supabase counts queried December 12 cover records created through December 11, 2026 UTC. Query timings span the April 16, 2025 statistics reset through December 12, 2026. July figures come from the original Vercel and Supabase dashboard review. Only aggregates were collected. The match and players in the example are fictional. The interactive example is a simplified model that runs entirely in this page.</p>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="bifrost.html">From a Swift value to an HTTP request with Bifrost →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>
@@ -126,33 +161,25 @@
     cells.forEach((cell, i) => cell.textContent = values[i]);
     box.querySelector(".result").textContent = message;
   }
-  let n, jo, rae, left;
+  const game = [
+    ["9 of 10", "Planned", "Outside", "Nobody", "Sam joins", "Nine names for Thursday. Sam has the link, but hasn’t answered yet."],
+    ["10 of 10", "Planned", "Outside", "Nobody", "Confirm the game", "Sam takes the last spot. We have enough players. The organiser can confirm the game with the group."],
+    ["10 of 10", "Confirmed", "Outside", "Nobody", "Jo joins the waitlist", "The organiser confirms. Players who opted in can get the news without checking the chat."],
+    ["10 of 10", "Confirmed", "Waiting", "Jo", "Sam drops out", "Jo would love a game. All ten places are taken, so Jo joins the waitlist."],
+    ["9 of 10", "Confirmed", "Waiting", "Jo", "Bring Jo in", "Sam leaves before the cut-off. The organiser can now move Jo into the line-up."],
+    ["10 of 10", "Confirmed", "Playing", "Nobody", "Play again", "Jo takes the open place. The same link now shows the ten people expected tonight."]
+  ];
+  let step = 0;
   function act(i) {
-    let message;
-    if (i < 0) {
-      n = 10; jo = "Waiting"; rae = "Outside"; left = false;
-      message = "Jo is already on the waitlist. The match has ten places and allows waiting.";
-    } else if (i === 0) {
-      if (left) message = "The same player has already withdrawn. Reset to run the example again.";
-      else { left = true; n--; message = "A place opens. The waiting list still exists."; }
-    } else {
-      const was = i === 1 ? rae : jo;
-      if (was === "Enrolled") message = "This player already has a place.";
-      else if (n === 10) {
-        if (i === 1) rae = "Waiting";
-        message = "The match is full. This request leaves the player on the waitlist.";
-      } else if (was === "Outside" && jo === "Waiting") {
-        rae = "Waiting";
-        message = "Rae is new. With a queue present the database puts Rae on it, even with a vacancy.";
-      } else {
-        n++;
-        if (i === 1) rae = "Enrolled"; else jo = "Enrolled";
-        message = (i === 1 ? "Rae" : "Jo") + " was already waiting and takes the vacancy. The same row now says enrolled.";
-      }
-    }
-    const waiting = [jo,rae].filter(x => x === "Waiting").length;
-    controls[1].textContent = rae === "Waiting" ? "Rae claims a spot" : "Rae tries to join";
-    show([n + " of 10", String(waiting), jo, rae], message);
+    if (i < 0) step = 0;
+    else if (i === 0) step = (step + 1) % game.length;
+    else step = Math.max(0, step - 1);
+    const [count, status, jo, waiting, action, note] = game[step];
+    const last = box.querySelector(".last-player");
+    last.textContent = step === 0 || step === 4 ? "Open" : step === 5 ? "Jo" : "Sam";
+    last.classList.toggle("vacant", last.textContent === "Open");
+    controls[0].textContent = action;
+    show([count, status, jo, waiting], (step + 1) + " of 6 · " + note);
   }
   controls.forEach((button, index) => button.addEventListener("click", () => act(index === controls.length - 1 ? -1 : index)));
   act(-1);
