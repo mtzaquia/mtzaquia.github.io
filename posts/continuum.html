@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Continuum keeps an edit across a failed save — mz</title>
+<meta name="description" content="The server accepted the edit. The database missed it. Follow the next page through a bucket to see why the order of two writes decides which rows survive.">
+<meta name="author" content="Mauricio Tremea Zaquia">
+<meta property="og:title" content="How Continuum keeps an edit across a failed save">
+<meta property="og:description" content="The server accepted the edit. The database missed it. Follow the next page through a bucket to see why the order of two writes decides which rows survive.">
+<meta property="og:type" content="article">
+<link rel="stylesheet" href="../assets/blog.css">
+<style>
+  #continuum-model .path { display:grid; grid-template-columns:repeat(3,1fr); gap:.7rem; margin-bottom:1rem }
+  #continuum-model .path span { border-top:3px solid var(--accent); padding-top:.35rem; font-size:.75rem; color:var(--quiet) }
+  #continuum-model .path b { display:block; font-size:.9rem; color:var(--ink); line-height:1.35 }
+  #continuum-model .meter dd { font-family:var(--mono) }
+  #continuum-model .meter > div:first-child { background:var(--soft) }
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
+<header class="hero post">
+  <div>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">🎞️</span> &nbsp; <time datetime="2026-12-12">December 12, 2026</time> · 8 min read</div>
+    <h1>How Continuum keeps an edit across a failed save</h1>
+    <p class="sub">The server accepted the edit. The database missed it. Follow the next page through a bucket to see why the order of two writes decides which rows survive.</p>
+  </div>
+  <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-continuum" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-continuum)"/><g stroke="#80ebd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M138 165 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 165 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 217v14" /><path d="M138 133 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 133 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 185v14" /><path d="M138 101 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 101 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 153v14" /><path d="M138 69 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 69 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 121v14" /><path d="M199 68l68 -27 17 7 -68 27Z" fill="#80ebd7"/><path d="M227 79l68 -27 17 7 -68 27Z" fill="#80ebd7"/><path d="M255 90l68 -27 17 7 -68 27Z" fill="#80ebd7"/><path d="M60 165H115 M422 69H480 M458 47l22 22-22 22" /><circle cx="59" cy="165" r="6" fill="#80ebd7"/></g></svg>
+  <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/continuum/releases/tag/v3.0.0-beta.3">Release 3.0.0-beta.3</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
+</header>
+
+<main class="article">
+<nav class="toc" aria-label="In this post">
+  <div class="toc-t">In this post</div>
+  <ol>
+    <li><a href="#problem">The row that disappears on scroll</a></li>
+    <li><a href="#model">Start with the value a reader can see</a></li>
+    <li><a href="#storage">What the write gives back</a></li>
+    <li><a href="#repair">Let the replacement succeed first</a></li>
+    <li><a href="#time">A cursor has a different clock</a></li>
+    <li><a href="#verdict">Decide who owns the list</a></li>
+  </ol>
+</nav>
+<article>
+<section>
+<h2 id="problem"><span class="kicker">Part 1</span>The row that disappears on scroll</h2>
+<p class="lede">A reader adds a post to a saved list. The service says yes. There it is at the top. They scroll down to fetch older posts and the one they just saved disappears. Pulling to refresh brings it back.</p>
+<p>The second request can be perfectly correct. Suppose the database held <code>[1]</code>, the service confirmed <code>[2, 1]</code> and the local write failed. The next page contains <code>[3]</code>. A database that appends those rows to its own copy and returns the result will report <code>[1, 3]</code>. Every row on that page made it to the screen. The mistake happened before the merge.</p>
+<p>In Continuum, a bucket owns one published snapshot. It also knows when the service has confirmed a change that storage still owes. Before the bucket hands the store another page, it gives the store a chance to catch up.</p>
+</section>
+<section>
+<h2 id="model"><span class="kicker">Part 2</span>Start with the value a reader can see</h2>
+<p>Here’s a smaller version of the list. The caller supplies one function that knows the service’s cursor format. The bucket exposes the entire collection, even though each service call provides only a piece.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Continuum
+struct Post: Identifiable, Sendable {
+    let id: Int
+    var title: String
+}
+typealias Posts = IdentifiedArrayOf&lt;Post&gt;
+@MainActor
+func savedPosts(
+    fetch: @escaping @Sendable (Int?) async throws -&gt; Page&lt;Posts, Int&gt;
+) -&gt; Bucket&lt;Posts, Never, RemoteKind.Paginated&gt; {
+    Bucket(
+        Posts.self,
+        remote: .initial(staleAfter: .seconds(60)) {
+            try await fetch(nil)
+        } next: { cursor in
+            try await fetch(cursor)
+        }
+    )
+}</code></pre>
+<p><code>Never</code> makes this example read-only from the app’s point of view. Loading can still write the local source. The remote kind is what makes <code>loadNext()</code> available. A list backed by <code>.snapshot</code> can have exactly the same element type and offer no page navigation.</p>
+<p>Omitting <code>local:</code> gives this bucket its own in-memory store. The published collection doubles as storage. On later pages an overlapping ID updates its existing position and a new ID joins the end. Use an ordinary array if two occurrences of the same element belong in the list. Keep the identity rule consistent if you build identified collections with a custom key path.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 2"><code>@MainActor
+func firstTitle(
+    in posts: Bucket&lt;Posts, Never, RemoteKind.Paginated&gt;
+) async throws -&gt; String? {
+    try await posts.load()
+    return try posts.value.get().first?.title
+}</code></pre>
+<p>The two <code>try</code> expressions answer different questions. Did the load succeed? Is a collection available? An available empty list returns <code>nil</code> here. Reading an unavailable snapshot throws. A failed refresh can also leave a perfectly readable list beside an error. A view can read both from <code>latest</code> and offer a retry alongside the old rows.</p>
+</section>
+<section>
+<h2 id="storage"><span class="kicker">Part 3</span>What the write gives back</h2>
+<p>Now add a database. Imagine that it sorts saved posts by their original publication date. Even a successful save of <code>[2, 1]</code> might come back as <code>[1, 2]</code>. Publishing the incoming payload would show an order that changes the next time the app opens.</p>
+<p>A custom paginated source has one <code>write:</code> closure. Each successful write returns the complete stored result. That lets the store return the rows it just selected inside its transaction. A forced refresh can skip the initial local read and still display the database’s ordering.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Writes received by a custom store"><table>
+<thead>
+<tr><th>Input to the writer</th><th>What this store does</th></tr>
+</thead><tbody>
+<tr><td><code>.initialPage</code></td><td>Replace the list, including on pull to refresh.</td></tr>
+<tr><td><code>.nextPage</code></td><td>Merge the incoming rows into the stored list and return the whole result.</td></tr>
+<tr><td><code>.replace</code></td><td>Save a complete edited snapshot, applying the database’s sort.</td></tr>
+<tr><td><code>.clear</code></td><td>Remove the snapshot and return <code>.unavailable</code>.</td></tr>
+</tbody></table></div>
+<p class="callout warn">The writer must leave storage unchanged when it throws. A delete followed by a failed insert outside a transaction breaks the assumption the bucket uses for retry.</p>
+</section>
+<section>
+<h2 id="repair"><span class="kicker">Part 4</span>Let the replacement succeed first</h2>
+<p>Give the bucket a typed mutation handler. For this example the handler returns a remote-first plan. It waits for the endpoint and applies the confirmed rows to the published list. If persistence then fails, the caller gets <code>.completedWithPersistenceFailure</code>. Sending the same command to the server again could duplicate an action that already worked.</p>
+<p>Here’s how to wire that plan into a second bucket. To match the model below, the store works with integer IDs. The injected <code>save</code> returns the complete list confirmed by the service. The <code>write</code> closure belongs to the database layer and implements the four cases above.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 3"><code>@MainActor
+func editableList(
+    read: @escaping @Sendable () async throws -&gt; Availability&lt;[Int]&gt;,
+    write: @escaping @Sendable (LocalWrite&lt;[Int]&gt;) async throws -&gt; Availability&lt;[Int]&gt;,
+    fetch: @escaping @Sendable (Int?) async throws -&gt; Page&lt;[Int], Int&gt;,
+    save: @escaping @Sendable (Int) async throws -&gt; [Int]
+) -&gt; Bucket&lt;[Int], Int, RemoteKind.Paginated&gt; {
+    Bucket(
+        [Int].self,
+        local: .read(read, write: write),
+        remote: .initial {
+            try await fetch(nil)
+        } next: { cursor in
+            try await fetch(cursor)
+        },
+        mutate: { (id: Int) in
+            .remote { try await save(id) } apply: { _, confirmed in
+                .update(.available(confirmed))
+            }
+        }
+    )
+}</code></pre>
+<p>Load page one before calling <code>try await list.mutate(2)</code> on this bucket. A remote-first edit needs a published snapshot to apply its result to. If that snapshot is unavailable, the endpoint can still run while the local application of the result is skipped.</p>
+<p>Step forward twice. First the confirmation fails to save locally. Then the repair fails during a page request. Then advance once more and compare the order of the rows with the cursor.</p>
+<div class="widget" id="continuum-model" role="group" aria-labelledby="continuum-question">
+  <div class="widget-title" id="continuum-question">Model · Can the next page lose row 2?</div>
+  <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
+  <div class="widget-body" hidden>
+    <div class="path"><span>Service<b></b></span><span>Replace<b></b></span><span>Page write<b></b></span></div>
+    <dl class="meter"><div><dt>Published rows</dt><dd></dd></div><div><dt>Stored rows</dt><dd></dd></div><div><dt>Next cursor</dt><dd></dd></div><div><dt>Write still owed</dt><dd></dd></div></dl>
+    <div class="btn-row"><button type="button" class="ctl">Step forward</button><button type="button" class="ctl">Step back</button><button type="button" class="ctl">Run to success</button><button type="button" class="ctl">Reset</button></div>
+    <p class="result" role="status" aria-atomic="true"></p>
+  </div>
+</div>
+<p>The fourth step is the interesting one. The database has done useful work even though <code>loadNext()</code> threw. Continuum adopts the sorted replacement immediately. It can retry the page without repeating the repair. Treating the two writes as one success flag would lose that distinction.</p>
+<p>This protection lasts for the life of the bucket. A process that dies before the replacement succeeds loses the in-memory confirmation. If the product requires durable offline work, the application still needs a recovery strategy.</p>
+</section>
+<section>
+<h2 id="time"><span class="kicker">Part 5</span>A cursor has a different clock</h2>
+<p>Return to the first example, with its 60-second interval. At 12:00 the first page succeeds. At 12:01 the validation interval expires. Nothing jumps on screen. At 12:02 a reader reaches the end of the list. <code>loadNext()</code> follows the cursor they already had. An automatic <code>load()</code> at the same moment would request page one. The next page never renews the first page’s validation time.</p>
+<p>That distinction matters in a scrolling view. Put the full refresh indicator on <code>isLoading</code> and the footer spinner on <code>pagination.isLoadingNextPage</code>. A failed page leaves its cursor available for retry. A list read from disk alone has no remote cursor yet, so calling <code>loadNext()</code> before the initial page succeeds throws <code>initialPageNotLoaded</code>.</p>
+<p>Two callers asking for the same page share work. A forced refresh can supersede a page fetch. Once a local write is reserved, competing operations wait through publication. Even an explicit local read that overlaps a page fetch cannot swap out the collection underneath it.</p>
+<details class="api"><summary>Which operation should the screen request?</summary><div class="api-body"><p><code>load()</code> reuses a fresh snapshot. An unloaded bucket reads locally first. A stale publication goes directly to remote validation.</p><p><code>load(using: .local)</code> checks for external storage changes. A local hit alone cannot clear a remote refresh error.</p><p><code>load(using: .remote)</code> requests a full remote load and can join a snapshot fetch already in progress. Cancelling one waiter leaves shared work running.</p><p><code>.inMemory(appending: \.posts)</code> targets a nested collection. The first page establishes the parent. Later pages preserve its other fields.</p></div></details>
+</section>
+<section>
+<h2 id="verdict"><span class="kicker">Part 6</span>Decide who owns the list</h2>
+<p>If the only reader is a detail screen that fetches once and goes away, a bucket may be more machinery than the screen needs. The balance changes when a list, a detail editor and a refresh gesture can all affect what the reader sees.</p>
+<p>Keep one bucket for that list and share it. For separate accounts, <code>Partitioned</code> can create an independent bucket per key. A composition can read the latest values and errors across buckets without becoming another writer. The payoff is concrete. Scrolling to row 3 no longer asks the list view to remember whether row 2 made it to disk.</p>
+</section>
+</article>
+<footer>
+  <div class="foot-label">Source notes</div>
+  <p><a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.3">Continuum</a> · Release 3.0.0-beta.3. Reviewed the manifest, <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.3/docs/pagination.md">pagination guide</a>, <a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.3/Sources">source</a>, <a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.3/Tests">tests</a> and sample app. The write sequence follows <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.3/Tests/ContinuumTests/LocalSourceTests.swift">pageAfterFailedConfirmation()</a>. This essay covers the prerelease. The interactive example is a simplified model that runs entirely in this page.</p>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="gamma.html">Why Gamma needs to know when a theme changes →</a></nav>
+</footer>
+</main>
+<script src="../assets/site.js"></script>
+<script>
+(() => {
+  const box = document.getElementById("continuum-model");
+  const controls = [...box.querySelectorAll("button")];
+  const cells = [...box.querySelectorAll("dd")];
+  function show(values, message) {
+    cells.forEach((cell, i) => cell.textContent = values[i]);
+    box.querySelector(".result").textContent = message;
+  }
+  const steps = [
+    [["[1]", "[1]", "3", "None"], "1 of 5 · Page one committed. The service will return row 3 for the next cursor."],
+    [["[2, 1]", "[1]", "3", "Replace"], "2 of 5 · The server confirms [2, 1]. The replacement write throws. Row 2 stays visible."],
+    [["[2, 1]", "[1]", "3", "Replace"], "3 of 5 · Fetch succeeds. Saving the confirmed rows fails again, so the store never receives the page."],
+    [["[1, 2]", "[1, 2]", "3", "None"], "4 of 5 · The replacement succeeds and sorts the rows. The page write fails. Both sides keep the repaired base and the cursor is still usable."],
+    [["[1, 2, 3]", "[1, 2, 3]", "End", "None"], "5 of 5 · Retry appends row 3 to the repaired base. The cursor is exhausted and the page error clears."]
+  ];
+  let step;
+  function act(i) {
+    step = i < 0 || (i === 0 && step === 4) ? 0 : i === 2 ? 4 : Math.max(0, Math.min(4, step + (i === 0 ? 1 : -1)));
+    show(...steps[step]);
+    const stages = [
+      ["Received", "—", "Page one saved"],
+      ["Confirmed", "Write failed", "—"],
+      ["Fetched 3", "Retry failed", "Blocked"],
+      ["Fetched 3", "Saved", "Write failed"],
+      ["Fetched 3", "Already saved", "Saved"]
+    ];
+    box.querySelectorAll(".path b").forEach((label, j) => {
+      label.textContent = stages[step][j];
+    });
+    controls[0].textContent = step === 4 ? "Replay" : "Step forward";
+
+  }
+  controls.forEach((button, index) => button.addEventListener("click", () => act(index === controls.length - 1 ? -1 : index)));
+  act(-1);
+  box.querySelector(".widget-body").hidden = false;
+})();
+</script>
+</body>
+</html>

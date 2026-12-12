@@ -16,3 +16,22 @@
     el.innerHTML = out;
   });
 })();
+
+/* Mark the section being read. Fragment links also work without scripts. */
+(() => {
+  const links = [...document.querySelectorAll(".toc a")];
+  const heads = links.map(a => document.getElementById(a.hash.slice(1)));
+  if (!heads.length) return;
+  let active;
+  function mark() {
+    const current = heads.filter(h => h.getBoundingClientRect().top <= innerHeight / 3).length;
+    const link = links[Math.max(0, current - 1)];
+    if (active === link) return;
+    if (active) active.removeAttribute("aria-current");
+    link.setAttribute("aria-current", "location");
+    active = link;
+  }
+  addEventListener("scroll", mark, { passive:true });
+  addEventListener("resize", mark);
+  mark();
+})();

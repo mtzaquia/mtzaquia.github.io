@@ -3,672 +3,175 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Firma — SwiftUI Forms with Stable Identity</title>
+<title>How Firma keeps an error with the right guest — mz</title>
+<meta name="description" content="Reorder a guest list after validation. The error should travel with the guest, the keyboard should follow the new order, and the previous result should stay put.">
+<meta name="author" content="Mauricio Tremea Zaquia">
+<meta property="og:title" content="How Firma keeps an error with the right guest">
+<meta property="og:description" content="Reorder a guest list after validation. The error should travel with the guest, the keyboard should follow the new order, and the previous result should stay put.">
+<meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
-<style>
-  .architecture {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 22px 0;
-  }
-  .arch-card {
-    border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-    padding: 14px; min-width: 0;
-  }
-  .arch-card b { display: block; color: var(--accent); font-size: 0.82rem; margin-bottom: 5px; }
-  .arch-card span { color: var(--text-dim); font-size: 0.77rem; line-height: 1.45; }
-
-  .macro-flow {
-    display: grid; grid-template-columns: 1fr 40px 1fr; align-items: stretch; gap: 10px; margin: 20px 0;
-  }
-  .macro-box {
-    border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg);
-    padding: 14px; min-width: 0;
-  }
-  .macro-box .cap {
-    color: var(--text-dim); font-size: 0.65rem; letter-spacing: 0.09em;
-    text-transform: uppercase; margin-bottom: 8px;
-  }
-  .macro-box code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.72rem; }
-  .macro-arrow { display: flex; align-items: center; justify-content: center; color: var(--green); font-size: 1.35rem; }
-
-  .path-stack { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; }
-  .path-row {
-    display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: center;
-    border: 1px solid var(--border); border-radius: 9px; background: var(--surface); padding: 10px 13px;
-  }
-  .path-kind { color: var(--text-dim); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; }
-  .path-row code { overflow-wrap: anywhere; white-space: normal; color: var(--accent); font-size: 0.77rem; }
-
-  .form-lab { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .lab-fields { display: flex; flex-direction: column; gap: 11px; }
-  .lab-field label { display: block; color: var(--text-dim); font-size: 0.72rem; margin-bottom: 4px; }
-  .lab-field input {
-    width: 100%; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg);
-    color: var(--text); padding: 9px 11px; font: 0.82rem -apple-system, BlinkMacSystemFont, sans-serif;
-  }
-  .lab-field input:focus { outline: 2px solid rgba(94,176,255,0.28); border-color: var(--accent); }
-  .lab-field.invalid input { border-color: var(--red); }
-  .field-error { min-height: 17px; margin-top: 4px; color: var(--red); font-size: 0.68rem; }
-  .validation-result {
-    border: 1px solid var(--border); border-radius: 10px; background: var(--code-bg); padding: 14px;
-    min-height: 192px; font: 0.72rem/1.65 "SF Mono", ui-monospace, monospace;
-  }
-  .result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-  .result-state { color: var(--text-dim); }
-  .result-state.good { color: var(--green); }
-  .result-state.bad { color: var(--red); }
-  .result-line { color: var(--text-dim); overflow-wrap: anywhere; }
-  .result-line b { color: var(--text); }
-  .focus-chip {
-    display: inline-block; margin-top: 12px; border: 1px solid var(--accent); border-radius: 999px;
-    color: var(--accent); padding: 3px 9px; font-size: 0.66rem;
-  }
-
-  .focus-controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  .focus-order { display: flex; flex-direction: column; gap: 8px; min-height: 174px; }
-  .focus-row {
-    display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px;
-    border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); padding: 9px 11px;
-    transition: border-color 0.2s, opacity 0.2s;
-  }
-  .focus-row.current { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(94,176,255,0.09); }
-  .focus-row.offscreen { opacity: 0.5; border-style: dashed; }
-  .focus-num { color: var(--text-dim); font: 0.65rem "SF Mono", ui-monospace, monospace; }
-  .focus-name { font: 0.76rem "SF Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
-  .focus-badge { color: var(--text-dim); font-size: 0.65rem; }
-  .focus-note { min-height: 42px; color: var(--text-dim); font-size: 0.8rem; margin-top: 12px; }
-
-  .submission-flow {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 20px 0;
-  }
-  .submit-stage {
-    position: relative; border: 1px solid var(--border); border-radius: 9px; background: var(--surface);
-    padding: 12px 10px; text-align: center;
-  }
-  .submit-stage b { display: block; color: var(--accent); font-size: 0.76rem; margin-bottom: 4px; }
-  .submit-stage span { color: var(--text-dim); font-size: 0.7rem; }
-
-  @media (max-width: 680px) {
-    .architecture { grid-template-columns: 1fr; }
-    .macro-flow { grid-template-columns: 1fr; }
-    .macro-arrow { transform: rotate(90deg); min-height: 28px; }
-    .form-lab { grid-template-columns: 1fr; }
-    .submission-flow { grid-template-columns: 1fr 1fr; }
-  }
-  @media (max-width: 420px) {
-    .path-row { grid-template-columns: 1fr; gap: 3px; }
-    .submission-flow { grid-template-columns: 1fr; }
-  }
-</style>
 </head>
+
 <body>
-
-<nav class="site-nav">
-  <a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a>
-  <span class="nav-links"><a href="../index.html">All posts</a></span>
-</nav>
-
-<header class="hero">
-  <div class="plane">🖋️</div>
-  <h1>Firma: SwiftUI forms where validation and focus share one identity</h1>
-  <p class="sub">A source-level tour of <a href="https://github.com/mtzaquia/firma" target="_blank" rel="noopener">mtzaquia/firma</a> — a type-safe form layer that keeps model rules, nested paths, rendered controls, errors, and keyboard focus attached to the same field.</p>
-  <div class="meta-row">
-    <span class="pill">Release <b>2.0.0</b></span>
-    <span class="pill">Swift Package • <b>iOS 17+ / macOS 14+</b></span>
-    <span class="pill">Swift <b>6.2</b> • MainActor by default</span>
-    <span class="pill">Observation • Macros • SwiftUI</span>
+<nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
+<header class="hero post">
+  <div>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">🖋️</span> &nbsp; <time datetime="2026-07-21">July 21, 2026</time> · 6 min read</div>
+    <h1>How Firma keeps an error with the right guest</h1>
+    <p class="sub">Reorder a guest list after validation. The error should travel with the guest, the keyboard should follow the new order, and the previous result should stay put.</p>
   </div>
+  <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-firma" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-firma)"/><g stroke="#ffc775" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="68" y="44" width="156" height="44" rx="6" fill="#122b36"/><path d="M110 61h78m-78 10h52" stroke="#ffc775"/><path d="M83 66l7 -7 7 7 -7 7Z" fill="#ffc775"/><rect x="316" y="44" width="156" height="44" rx="6" fill="#ffc775"/><path d="M358 61h78m-78 10h52" stroke="#122b36"/><path d="M331 66l7 -7 7 7 -7 7Z" fill="#122b36"/><rect x="68" y="104" width="156" height="44" rx="6" fill="#ffc775"/><path d="M110 121h78m-78 10h52" stroke="#122b36"/><path d="M83 126l7 -7 7 7 -7 7Z" fill="#122b36"/><rect x="316" y="104" width="156" height="44" rx="6" fill="#122b36"/><path d="M358 121h78m-78 10h52" stroke="#ffc775"/><path d="M331 126l7 -7 7 7 -7 7Z" fill="#ffc775"/><rect x="68" y="164" width="156" height="44" rx="6" fill="#122b36"/><path d="M110 181h78m-78 10h52" stroke="#ffc775"/><path d="M83 186l7 -7 7 7 -7 7Z" fill="#ffc775"/><rect x="316" y="164" width="156" height="44" rx="6" fill="#122b36"/><path d="M358 181h78m-78 10h52" stroke="#ffc775"/><path d="M331 186l7 -7 7 7 -7 7Z" fill="#ffc775"/><path d="M224 126C272 126 268 66 316 66 M224 66C272 66 268 126 316 126 M224 186H316" /></g></svg>
+  <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/firma/releases/tag/v2.0.3">Release 2.0.3</a></span><span class="pill">Swift tools 6.2</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
 </header>
 
-<main>
-
-<nav class="toc">
+<main class="article">
+<nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">Why forms drift apart</a></li>
-    <li><a href="#model">Put editable state and rules in one model</a></li>
-    <li><a href="#macro">What <code>@FormModel</code> generates</a></li>
-    <li><a href="#identity">One path through nested and dynamic forms</a></li>
-    <li><a href="#dynamic-lists">Dynamic lists without index identity</a></li>
-    <li><a href="#rendering">A form engine that does not own the layout</a></li>
-    <li><a href="#validation">Fresh validation passes — interactive</a></li>
-    <li><a href="#focus">Focus that survives lazy content — interactive</a></li>
-    <li><a href="#submission">Submission, styling, and sharp edges</a></li>
-    <li><a href="#verdict">API reference &amp; verdict</a></li>
+    <li><a href="#problem">A valid name gets an error</a></li>
+    <li><a href="#model">Keep the rule close to the guest</a></li>
+    <li><a href="#macro">Follow the binding back to the row</a></li>
+    <li><a href="#identity">Three orders, one path</a></li>
+    <li><a href="#focus">The first bad field is off screen</a></li>
+    <li><a href="#verdict">Decide when a correction counts</a></li>
   </ol>
 </nav>
-
-<h2 id="problem"><span class="kicker">Part 1</span>Why forms drift apart</h2>
-
-<p class="lede">A form looks like a collection of controls, but its difficult behavior lives in the relationships between them. The text field edits one value, validation writes an error somewhere else, a summary needs to find that error, and submission must scroll to a control that may not even be mounted yet.</p>
-
-<p>Those relationships become fragile when every layer invents its own identity. A model uses writable key paths. Validation uses dictionary keys. a <code>ForEach</code> uses element IDs. SwiftUI focus uses another hashable value. The accessibility layer uses strings. Everything works until a nested optional disappears, a list reorders, or the first invalid row sits outside a lazy container.</p>
-
-<div class="architecture">
-  <div class="arch-card"><b>Model identity</b><span>Which writable property owns the value and its validation rule?</span></div>
-  <div class="arch-card"><b>Rendered identity</b><span>Which mounted control represents that property right now?</span></div>
-  <div class="arch-card"><b>Navigation identity</b><span>Where should focus move when rows are nested, reordered, or off-screen?</span></div>
-</div>
-
-<p>Firma's design starts by making those the same question. The macro turns a model property into typed field metadata. A <code>FirmaPath</code> extends that metadata through scopes and identified collections. The builder then uses that path for bindings, errors, preferences, scrolling, and <code>FocusState</code>.</p>
-
-<div class="callout">
-  <strong>The central idea.</strong> Firma is less a library of styled controls than an identity layer for editable SwiftUI trees. The convenience controls are useful, but the shared path is what makes validation and focus compose.
-</div>
-
-<h2 id="model"><span class="kicker">Part 2</span>Put editable state and rules in one model</h2>
-
-<p>A Firma subject is an observable reference type. Writable properties hold the in-progress values; <code>validate(_:)</code> describes the rules; its <code>ValidationContext</code> attaches errors to generated fields using key-path syntax.</p>
-
-<pre><code class="swift">import Firma
-import Observation
-
-enum ProfileError: LocalizedError {
-  case missingName, invalidEmail
-
-  var errorDescription: String? {
-    switch self {
-    case .missingName: "Enter your name"
-    case .invalidEmail: "Enter a valid email address"
-    }
-  }
-}
-
-@Observable @FormModel
-final class ProfileForm {
-  var name = ""
-  var email = ""
-  var receivesUpdates = false
-
-  func validate(_ validation: ValidationContext&lt;ProfileForm&gt;) {
-    if name.isEmpty {
-      validation.addError(ProfileError.missingName, for: \.name)
-    }
-    if !email.contains("@") {
-      validation.addError(ProfileError.invalidEmail, for: \.email)
-    }
-  }
-}</code></pre>
-
-<p>This keeps rules close to the state they inspect without putting presentation into the model. The model does not decide whether an error appears below a text field, in a summary, or only after submission. It produces field-addressed errors; the builder and view decide how to present them.</p>
-
-<p>Firma's runtime API is main-actor isolated. That matches SwiftUI's editing and focus machinery, but it is an intentional boundary: a consuming target without main-actor default isolation should mark its form models <code>@MainActor</code>.</p>
-
-<h2 id="macro"><span class="kicker">Part 3</span>What <code>@FormModel</code> generates</h2>
-
-<p>The attached macro requires a class that also has <code>@Observable</code>. For each writable instance property it emits a field descriptor containing the property's label plus getter and setter closures. It also creates one validator per model instance and adds the <code>Firma</code> conformance.</p>
-
-<div class="macro-flow" aria-label="Firma macro expansion">
-  <div class="macro-box">
-    <div class="cap">Authored model</div>
-    <code>@Observable @FormModel
-final class ProfileForm {
-  var name = ""
-  var email = ""
-}</code>
-  </div>
-  <div class="macro-arrow">→</div>
-  <div class="macro-box">
-    <div class="cap">Conceptual expansion</div>
-    <code>struct Fields {
-  let name: FirmaField&lt;ProfileForm, String&gt;
-  let email: FirmaField&lt;ProfileForm, String&gt;
-}
-
-static var __fields: Fields
-let __validator = Validator()</code>
-  </div>
-</div>
-
-<p>The public-looking expression <code>\.name</code> is therefore not a writable key path into <code>ProfileForm</code>. Context makes it a key path into the generated <code>Fields</code> value, whose leaf is <code>FirmaField&lt;ProfileForm, String&gt;</code>. That indirection gives Firma both compile-time value types and runtime get/set behavior.</p>
-
-<p>The generator deliberately skips constants, static properties, getter-only computed properties, and unsupported binding patterns. Public fields need explicit type annotations because their generated metadata must also be public. Those diagnostics keep an incomplete expansion from turning into obscure errors elsewhere in the builder.</p>
-
-<h2 id="identity"><span class="kicker">Part 4</span>One path through nested and dynamic forms</h2>
-
-<p>A root field can be identified by its label, but composition needs more structure. <code>FirmaPath</code> stores a sequence of field components and actual <code>AnyHashable</code> element IDs. It never reduces an ID to <code>hashValue</code>, so unequal IDs cannot accidentally alias each other.</p>
-
-<div class="path-stack" aria-label="Example Firma paths">
-  <div class="path-row"><span class="path-kind">Root field</span><code>email</code></div>
-  <div class="path-row"><span class="path-kind">Nested field</span><code>primaryAddress.country.code</code></div>
-  <div class="path-row"><span class="path-kind">List field</span><code>attendees[attendee-42].name</code></div>
-</div>
-
-<p>That path grows when a builder scopes into another subject. Firma has three scope shapes:</p>
-
-<div class="table-scroll" role="region" aria-label="Firma scope behavior" tabindex="0">
-<table>
-  <thead><tr><th>Scope</th><th>Path behavior</th><th>Lifecycle behavior</th></tr></thead>
-  <tbody>
-    <tr><td>Nested model</td><td>Append the parent field.</td><td>Reuse the child's validation rules inside the root validator.</td></tr>
-    <tr><td>Optional model</td><td>Append the optional field when present.</td><td>Retain the last readable value during SwiftUI teardown, ignore stale writes, then remove descendant errors and focus registrations.</td></tr>
-    <tr><td>Identified collection</td><td>Append the list field and the element's real ID.</td><td>Return no builder for a stale or foreign ID; reconcile navigation when IDs reorder or disappear.</td></tr>
-  </tbody>
-</table>
-</div>
-
-<pre><code class="swift">ForEach(event.attendees) { attendee in
-  if let row = form.scope(\.attendees, id: attendee.id) {
-    row.textField(for: \.name, label: "Attendee name")
-    row.stepper(for: \.ticketCount, range: 1...8)
-  }
-}</code></pre>
-
-<p>The element ID, not its current array index, stays in the path. Move the first attendee to the bottom and its value, error, and focus identity all move with it.</p>
-
-<h2 id="dynamic-lists"><span class="kicker">Part 5</span>Dynamic lists without index identity</h2>
-
-<p class="lede">An editable list is where ordinary form abstractions tend to reveal their seams. Rows can be inserted, deleted, and reordered while validation errors and keyboard focus are still active. If a field is identified by an array offset, moving one element can silently attach another element's error to it.</p>
-
-<p>Firma makes the collection relationship explicit. Each row is its own <code>@FormModel</code> model with a stable <code>Identifiable.ID</code>; the parent stores those models in <code>IdentifiedArrayOf</code>. Parent validation can attach an error to the collection itself, then compose every current row's rules in collection order.</p>
-
-<pre><code class="swift">import Firma
+<article>
+<section>
+<h2 id="problem"><span class="kicker">Part 1</span>A valid name gets an error</h2>
+<p class="lede">Jules has a ticket. The second guest has a ticket too, but the organiser hasn’t filled in a name. Submit the booking and the second row turns red. Now drag the unnamed guest above Jules.</p>
+<p>If the form keys its errors by index, Jules gets blamed. Key the errors by guest ID and a second problem appears. The keyboard’s Next button might still visit the fields in the order they were registered on first appearance. A single list has several legitimate orders and only one answer to who owns a name.</p>
+<p>Firma uses the same path for a field’s binding, validation and focus target. It can then derive an order for each operation without turning that order into the identity of the field.</p>
+</section>
+<section>
+<h2 id="model"><span class="kicker">Part 2</span>Keep the rule close to the guest</h2>
+<p>Here’s the model for a small booking screen. The guest ID is allocated once and travels with the record. The example target uses MainActor default isolation (<code>-default-isolation MainActor</code>), including for the fields generated by the macro.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Firma
 import Foundation
 import Observation
-
-enum EventError: LocalizedError {
-  case attendeeNameRequired
-  case needsAttendee
-
-  var errorDescription: String? {
-    switch self {
-    case .attendeeNameRequired: "Enter an attendee name"
-    case .needsAttendee: "Add at least one attendee"
+enum BookingIssue: LocalizedError {
+    case name, guest
+    var errorDescription: String? {
+        switch self {
+        case .name: "Enter a name"
+        case .guest: "Add a guest"
+        }
     }
-  }
 }
-
-@Observable @FormModel
-final class AttendeeForm: Identifiable {
-  let id: UUID
-  var name = ""
-  var ticketCount = 1
-
-  init(id: UUID = UUID()) {
-    self.id = id
-  }
-
-  func validate(_ validation: ValidationContext&lt;AttendeeForm&gt;) {
-    if name.isEmpty {
-      validation.addError(EventError.attendeeNameRequired, for: \.name)
+@MainActor @Observable @FormModel
+final class Guest: Identifiable {
+    nonisolated let id = UUID()
+    var name: String = ""
+    func validate(_ rules: ValidationContext&lt;Guest&gt;) {
+        if name.isEmpty {
+            rules.addError(BookingIssue.name, for: \.name)
+        }
     }
-  }
 }
-
-@Observable @FormModel
-final class EventForm {
-  var title = ""
-  var attendees: IdentifiedArrayOf&lt;AttendeeForm&gt; = []
-
-  func validate(_ validation: ValidationContext&lt;EventForm&gt;) {
-    if attendees.isEmpty {
-      validation.addError(EventError.needsAttendee, for: \.attendees)
+@MainActor @Observable @FormModel
+final class Booking {
+    var guests: IdentifiedArrayOf&lt;Guest&gt; = []
+    func validate(_ rules: ValidationContext&lt;Booking&gt;) {
+        if guests.isEmpty {
+            rules.addError(BookingIssue.guest, for: \.guests)
+        }
+        rules.validate(\.guests)
     }
-    validation.validate(\.attendees)
-  }
 }</code></pre>
-
-<p><code>validation.validate(\.attendees)</code> is not implied by rendering the rows. It is an explicit composition choice in the parent model, just like validating a nested address. Firma walks the collection in its current order, evaluates each child's rules at <code>attendees[elementID]</code>, and merges the results into the root snapshot.</p>
-
-<h3>Render the current row, not a captured copy</h3>
-
-<p>The view iterates over the model for SwiftUI identity, then asks the root builder for the row currently stored under that ID. The scoped builder owns the complete path and live read/write access back into the collection.</p>
-
-<pre><code class="swift">ForEach(model.attendees) { attendee in
-  if let row = form.scope(\.attendees, id: attendee.id) {
-    row.textField(for: \.name, label: "Attendee name")
-    row.stepper(for: \.ticketCount, label: "Tickets", range: 1...8)
-
-    Button("Remove", role: .destructive) {
-      model.attendees.remove(id: attendee.id)
+<p>The parent makes two decisions. A booking needs at least one guest. Each guest that exists must pass its own rules. Deleting the last line of the parent’s method leaves the empty-list check intact and quietly stops checking individual names. That distinction lets a screen display a section without making its fields compulsory on every submission.</p>
+</section>
+<section>
+<h2 id="macro"><span class="kicker">Part 3</span>Follow the binding back to the row</h2>
+<p><code>@Observable</code> supplies observation. <code>@FormModel</code> generates metadata for writable instance properties. The constant ID stays outside the editable fields. The builder uses the generated metadata to turn a typed path into a live binding with access to the matching validation state.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 2"><code>import SwiftUI
+@MainActor
+struct GuestList: View {
+    @State private var booking = Booking()
+    var body: some View {
+        FirmaContent(editing: $booking) { form in
+            Form {
+                ForEach(booking.guests) { guest in
+                    if let row = form.scope(\.guests, id: guest.id) {
+                        row.textField(for: \.name, label: "Guest")
+                    }
+                }
+                Button("Add guest") {
+                    booking.guests.append(Guest())
+                }
+            }
+        }
     }
-  }
-}
-
-Button("Add attendee") {
-  model.attendees.append(AttendeeForm())
-}
-</code></pre>
-
-<p>The optional return from <code>scope(_:id:)</code> is important. SwiftUI may briefly evaluate an old row after its element has been removed. Firma checks the current collection before creating the builder, retains the last value only long enough for safe teardown, and ignores writes once the ID is gone. A stale view therefore cannot recreate a phantom element.</p>
-
-<div class="table-scroll" role="region" aria-label="Dynamic list mutation behavior" tabindex="0">
-<table>
-  <thead><tr><th>Mutation</th><th>What stays stable</th><th>What Firma updates</th></tr></thead>
-  <tbody>
-    <tr><td>Insert</td><td>Every existing row keeps the same element ID and descendant paths.</td><td>The new ID receives its own path; rendering and the next validation pass place it at its collection position.</td></tr>
-    <tr><td>Remove</td><td>Unrelated rows keep their bindings, errors, and focus identities.</td><td>Collection observation prunes focus/order state; the next validation pass replaces list descendants so removed-row errors disappear.</td></tr>
-    <tr><td>Reorder</td><td>Each row keeps its value and any error under <code>attendees[id]</code>.</td><td>Keyboard order follows the observed ID sequence; the next validation pass produces errors in that same order.</td></tr>
-  </tbody>
-</table>
-</div>
-
-<h3>Collection errors and row errors are different queries</h3>
-
-<p>The path <code>attendees</code> belongs to the collection field; <code>attendees[id].name</code> belongs to one row. That lets a screen present both levels without flattening them:</p>
-
-<pre><code class="swift">// Only an error attached directly to the list, such as "Add an attendee".
-let listError = form.error(for: \.attendees)
-
-// The list error plus every error produced by every current row.
-let allAttendeeErrors = form.errors(for: \.attendees)</code></pre>
-
-<div class="callout">
-  <strong>IDs are form identity.</strong> Use an ID that is unique and stable for the row's lifetime. An array index describes a temporary position; changing a model's ID after rendering changes its form identity. <code>IdentifiedArrayOf</code> makes uniqueness and ID-based mutation explicit at the storage boundary.
-</div>
-
-<p>The focus lab later in this post demonstrates the same rule from the keyboard's point of view: reorder an attendee and its field moves through the navigation sequence without losing which row it belongs to.</p>
-
-<h2 id="rendering"><span class="kicker">Part 6</span>A form engine that does not own the layout</h2>
-
-<p><code>FirmaContent</code> installs the validator and focus coordinator, then hands a <code>FirmaBuilder</code> to the content closure. It does not insert a <code>Form</code>, <code>List</code>, <code>ScrollView</code>, or grid. The application keeps complete control over hierarchy and styling.</p>
-
-<pre><code class="swift">FirmaContent(editing: $profile) { form in
-  ScrollView {
-    LazyVStack(alignment: .leading) {
-      form.textField(for: \.name, label: "Name")
-      form.textField(for: \.email, label: "Email")
-      form.toggle(for: \.receivesUpdates, label: "Updates")
-
-      form.submitButton("Save") {
-        save(profile)
-      }
-    }
-  }
 }</code></pre>
+<p id="rendering">The scope is optional for a reason. The ID captured by a row might have left the collection by the time the builder asks for it. In that case there’s no field to draw. Taking a fresh scope avoids creating a control for a guest who is no longer on the booking.</p>
+</section>
+<section>
+<h2 id="identity"><span class="kicker">Part 4</span>Three orders, one path</h2>
+<p id="dynamic-lists">Swap the rows. Fill B’s name and pause before validating. The model uses short letters for the guest IDs and starts just after the first failed pass.</p>
+<div class="widget" id="firma-model" role="group" aria-labelledby="firma-question">
+  <div class="widget-title" id="firma-question">Model · Which guest owns the error?</div>
+  <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
+  <div class="widget-body" hidden>
 
-<p>The built-in text field, toggle, and stepper wire a binding, error, stable ID, focus preference, and accessibility metadata together. A custom control can join the same system through <code>control(for:focusable:)</code>:</p>
-
-<pre><code class="swift">form.control(for: \.referralCode, focusable: true) { field in
-  VStack(alignment: .leading) {
-    TextField("Referral code", text: field.$value)
-
-    if let error = field.error {
-      Text(error.localizedDescription)
-    }
-  }
-}</code></pre>
-
-<p>Marking a custom control focusable is a contract that its returned content contains one focus destination. Firma attaches the shared focus binding, stable ID, and visual-order registration automatically. Setting <code>focusable: false</code> still gives the control its binding, error, ID, and <code>isFocused</code> state without putting it into keyboard navigation.</p>
-
-<h2 id="validation"><span class="kicker">Part 7</span>Fresh validation passes</h2>
-
-<p>A validation pass resets stale state, runs the model's rules, merges nested results, and returns an immutable <code>ValidationResult</code>. Its error dictionary supports exact and descendant lookup; its ordered <code>errorPaths</code> preserves production order so submission can choose a deterministic first error.</p>
-
-<div class="widget">
-  <div class="widget-title">Interactive — run a Firma validation pass</div>
-  <div class="widget-body">
-    <div class="btn-row">
-      <button class="ctl primary" id="validate-run">Run validation</button>
-      <button class="ctl" id="validate-fill">Fill valid values</button>
-      <button class="ctl" id="validate-reset">Reset</button>
-    </div>
-    <div class="form-lab">
-      <div class="lab-fields">
-        <div class="lab-field" data-field="name">
-          <label for="lab-name">Full name</label>
-          <input id="lab-name" autocomplete="off" placeholder="Ada Lovelace">
-          <div class="field-error" aria-live="polite"></div>
-        </div>
-        <div class="lab-field" data-field="email">
-          <label for="lab-email">Email</label>
-          <input id="lab-email" autocomplete="off" placeholder="ada@example.com">
-          <div class="field-error" aria-live="polite"></div>
-        </div>
-        <div class="lab-field" data-field="referral">
-          <label for="lab-referral">Referral code (optional, at least 4 characters)</label>
-          <input id="lab-referral" autocomplete="off" placeholder="ANALYTICAL">
-          <div class="field-error" aria-live="polite"></div>
-        </div>
-      </div>
-      <div class="validation-result" id="validation-result" aria-live="polite">
-        <div class="result-head"><b>ValidationResult</b><span class="result-state">not run</span></div>
-        <div class="result-line">A pass starts by clearing the previous snapshot.</div>
-      </div>
-    </div>
+    <dl class="meter"><div><dt>First row</dt><dd></dd></div><div><dt>Second row</dt><dd></dd></div><div><dt>Errors at last check</dt><dd></dd></div><div><dt>Current first field</dt><dd></dd></div></dl>
+    <div class="btn-row"><button type="button" class="ctl">Swap rows</button><button type="button" class="ctl">Fill B’s name</button><button type="button" class="ctl">Validate</button><button type="button" class="ctl">Reset</button></div>
+    <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-
-<p>Try an invalid referral, validate, then remove it and validate again. The old referral error disappears because every root pass starts from an empty state. Scoped validation is more surgical: it replaces errors below that child path while preserving errors elsewhere in the form.</p>
-
-<div class="callout">
-  <strong>A snapshot, not live truth.</strong> <code>ValidationResult</code> does not change when the model changes. Call <code>validate()</code> on the model or builder for a new result. That makes submission decisions deterministic and prevents a previously returned value from changing under its consumer.
-</div>
-
-<h2 id="focus"><span class="kicker">Part 8</span>Focus that survives lazy content</h2>
-
-<p>Rendered focusable controls report their frames through a preference key. Firma sorts those entries into visual order, then reconciles that mounted snapshot with a longer-lived focus order. The distinction matters: a lazy stack can unmount a row without removing it from the model or from keyboard navigation.</p>
-
-<p>Identified scopes separately observe collection order. Reordering rows rewrites the corresponding slices of the focus sequence by element ID; removing a row prunes its paths and any descendant list observations.</p>
-
-<div class="widget">
-  <div class="widget-title">Interactive — identified rows and keyboard order</div>
-  <div class="widget-body">
-    <div class="focus-controls">
-      <button class="ctl primary" id="focus-next">Next field</button>
-      <button class="ctl" id="focus-move">Move first row down</button>
-      <button class="ctl" id="focus-toggle">Mount off-screen row</button>
-      <button class="ctl" id="focus-remove">Remove focused row</button>
-      <button class="ctl" id="focus-reset">Reset</button>
-    </div>
-    <div class="focus-order" id="focus-order" aria-live="polite"></div>
-    <div class="focus-note" id="focus-note">The dashed row exists in the model and focus order but is currently outside the lazy container's mounted region.</div>
-  </div>
-</div>
-
-<p>When navigation targets an unmounted field, the coordinator stores a pending request, asks <code>ScrollViewReader</code> to reveal the candidate, and waits for the next mounted-field preference update before assigning <code>FocusState</code>. If a candidate disappears during that process, it moves on rather than focusing a stale path.</p>
-
-<p>The same mechanism powers invalid submission. Firma submits <code>errorPaths</code> as candidates in rule order. A destination that is lazy can mount after scrolling; a stale or non-focusable candidate is skipped when it fails to join the mounted focus sequence, so the request can advance to the next error.</p>
-
-<h2 id="submission"><span class="kicker">Part 9</span>Submission, styling, and sharp edges</h2>
-
-<div class="submission-flow" aria-label="Firma submission flow">
-  <div class="submit-stage"><b>1 · Validate</b><span>Start a fresh pass for the current scope.</span></div>
-  <div class="submit-stage"><b>2 · Decide</b><span>Continue only when the snapshot is valid.</span></div>
-  <div class="submit-stage"><b>3 · Recover</b><span>Scroll to and focus the first usable error.</span></div>
-  <div class="submit-stage"><b>4 · Submit</b><span>Run the sync or MainActor async action.</span></div>
-</div>
-
-<p><code>submitButton</code> and <code>asyncSubmitButton</code> both use that flow. The asynchronous variant owns a task and prevents repeated taps from producing overlapping successful submissions. Validation itself remains synchronous and main-actor bound, which is appropriate for local form rules; server-side checks still belong in the submission action or in application state around it.</p>
-
-<p><code>FirmaStyle</code> is intentionally narrow. It configures error, focused-label, and ordinary label colors plus optional text-field-label uppercasing through the environment. It is not a theme engine, and <code>FirmaContent</code> does not impose spacing, sections, button styles, or navigation.</p>
-
-<div class="callout warn">
-  <strong>Reference semantics are part of the design.</strong> <code>@FormModel</code> supports classes, requires <code>@Observable</code>, and generates reference-writable field access. Value-type form models are outside this API. Dynamic lists use <code>IdentifiedArrayOf</code> so an element's stable ID, not an array offset, owns its descendant paths.
-</div>
-
-<p>The sample app is unusually valuable here because it tests behavior that unit tests cannot fully establish: custom focus, keyboard Previous/Next controls, lazy scrolling, optional teardown, identified reordering, synchronous submission, and cancellation-safe asynchronous submission.</p>
-
-<h2 id="verdict"><span class="kicker">Part 10</span>API reference &amp; verdict</h2>
-
-<details class="api">
-  <summary><code>@FormModel</code>, <code>Firma</code>, and <code>ValidationContext</code></summary>
-  <div class="api-body">
-    <p><code>@FormModel</code> generates typed field metadata, one validator per instance, and <code>Firma</code> conformance for an observable class. Implement <code>validate(_:)</code>; use the supplied context's <code>addError(_:for:)</code> and <code>validate(_:)</code> methods for local and nested rules. App code starts a pass with the separate zero-argument <code>validate()</code>.</p>
-  </div>
-</details>
-
-<details class="api">
-  <summary><code>FirmaContent(editing:builder:)</code></summary>
-  <div class="api-body">
-    <p>Install the root validation and focus environment without choosing a visual container. The closure receives <code>FirmaBuilder&lt;F&gt;</code>.</p>
-  </div>
-</details>
-
-<details class="api">
-  <summary><code>FirmaBuilder</code> values and errors</summary>
-  <div class="api-body">
-    <p><code>binding(for:)</code> returns a native binding. <code>error(for:)</code> reads one exact path. <code>errors(for:)</code> returns every error at or below a field. <code>validate()</code> starts a pass and returns an immutable <code>ValidationResult</code>; inspect <code>isValid</code>, <code>errors</code>, and ordered <code>errorPaths</code>.</p>
-  </div>
-</details>
-
-<details class="api">
-  <summary>Scopes and controls</summary>
-  <div class="api-body">
-    <p><code>scope(_:)</code> enters nested or optional models; <code>scope(_:id:)</code> enters an identified row. Convenience APIs cover text fields, toggles, and steppers. <code>control(for:focusable:content:)</code> exposes value, error, stable ID, and focus state to any SwiftUI view; Firma installs shared focus when requested.</p>
-  </div>
-</details>
-
-<details class="api">
-  <summary>Focus and submission</summary>
-  <div class="api-body">
-    <p><code>focus(on:)</code> requests a field and may complete after lazy content mounts. Submit buttons validate first, focus the first rendered error on failure, and run sync or async actions only on success.</p>
-  </div>
-</details>
-
-<p>Firma's strongest choice is refusing to treat validation, rendering, and focus as separate subsystems. A macro-generated field becomes a path; that path becomes a binding, an error address, a scroll target, and a place in the keyboard order. Nested models and identified collections extend the path rather than inventing new coordination.</p>
-
-<p>That makes the package especially useful for forms whose complexity is structural: optional sections, reusable child models, editable lists, custom controls, lazy containers, and error-first submission. Small forms still stay small. Large forms gain one consistent identity model instead of accumulating adapters between five almost-compatible ones.</p>
-
-<pre><code class="swift">dependencies: [
-  .package(
-    url: "https://github.com/mtzaquia/firma.git",
-    from: "2.0.0"
-  )
-]</code></pre>
-
+<p id="validation">Even with Sam in the text field the error can still be visible. Editing a binding doesn’t rerun the model’s rules. A new validation pass clears old errors and evaluates the current values. A previously captured <code>ValidationResult</code> remains a snapshot of what happened earlier.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Three orders in a dynamic form"><table>
+<thead>
+<tr><th>Operation</th><th>Order that matters</th></tr>
+</thead><tbody>
+<tr><td>Validate guests</td><td>The current order of the identified collection when the rule runs.</td></tr>
+<tr><td>Move to the next field on iOS</td><td>The retained declaration order of focusable controls in the view tree.</td></tr>
+<tr><td>Find the first error from a saved pass</td><td>The result’s <code>errorPaths</code>, in the order the errors were produced.</td></tr>
+</tbody></table></div>
+<p>A path retains the actual hashable ID. Two unequal IDs with the same hash still identify different guests. The text <code>guests[B].name</code> is a useful diagnostic. Parsing that string to recover a row would throw away the type information Firma kept for you.</p>
+</section>
+<section>
+<h2 id="focus"><span class="kicker">Part 5</span>The first bad field is off screen</h2>
+<p>Replace the form with a lazy stack and add fifty guests. A failed submit can now point at a name with no mounted text field. Scrolling, waiting for the destination to mount and assigning focus are distinct operations. A successful return from <code>form.focus(on:)</code> means the request was accepted. The field can still disappear on the way there.</p>
+<p id="submission">A submit control starts a fresh pass. If it fails, Firma looks for a focusable candidate in validation order. A section-wide error such as “Add a guest” can have no text field at all. Give it a visible place to live even if the form usually scrolls to the offending field.</p>
+<details class="api"><summary>Which error should a section display?</summary><div class="api-body"><p><code>form.error(for: \.guests)</code> asks for the collection’s own error. <code>form.errors(for: \.guests)</code> includes errors on descendant fields as well.</p><p><code>form.validate()</code> and <code>booking.validate()</code> start a pass. The context-taking method supplies the rules for that pass.</p><p><code>submitButton</code> and <code>asyncSubmitButton</code> run their success action only after validation succeeds. A custom button must arrange its own validation.</p></div></details>
+</section>
+<section>
+<h2 id="verdict"><span class="kicker">Part 6</span>Decide when a correction counts</h2>
+<p>For a single text field, keeping one optional error beside it can be enough. In a booking flow, rows move, editors come and go, and a summary may need a stable record of the last attempt. A shared path earns its cost there.</p>
+<p>The product decision that remains is when to validate again. If Sam should lose the red label as soon as the organiser finishes typing, arrange a new pass at that point. The organiser should never have to fix Jules’s name to clear it.</p>
+</section>
+</article>
 <footer>
-  Written from <a href="https://github.com/mtzaquia/firma" target="_blank" rel="noopener">mtzaquia/firma</a> release <code>2.0.0</code> on July 23, 2026, including the public source, package tests, macro tests, guides, and sample app. The interactive widgets are deterministic models derived from those sources, not the production SwiftUI implementation.
+  <div class="foot-label">Source notes · Revised December 12, 2026</div>
+  <p><a href="https://github.com/mtzaquia/firma/tree/v2.0.3">Firma</a> · Release 2.0.3. Reviewed the manifest, <a href="https://github.com/mtzaquia/firma/blob/v2.0.3/docs/validation.md">validation guide</a>, <a href="https://github.com/mtzaquia/firma/tree/v2.0.3/Sources">source</a>, <a href="https://github.com/mtzaquia/firma/tree/v2.0.3/Tests">tests</a> and sample app. The model follows the identified-list ordering, snapshot and focus tests. Paths are displayed in diagnostic form. The interactive example is a simplified model that runs entirely in this page.</p>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="matching.html">What a free spot means in Matching →</a></nav>
 </footer>
-
 </main>
-
 <script src="../assets/site.js"></script>
 <script>
-/* ---------------- validation pass ---------------- */
-(function () {
-  const inputs = {
-    name: document.getElementById("lab-name"),
-    email: document.getElementById("lab-email"),
-    referral: document.getElementById("lab-referral")
-  };
-  const result = document.getElementById("validation-result");
-
-  function clearErrors() {
-    document.querySelectorAll(".lab-field").forEach(field => {
-      field.classList.remove("invalid");
-      field.querySelector(".field-error").textContent = "";
-    });
+(() => {
+  const box = document.getElementById("firma-model");
+  const controls = [...box.querySelectorAll("button")];
+  const cells = [...box.querySelectorAll("dd")];
+  function show(values, message) {
+    cells.forEach((cell, i) => cell.textContent = values[i]);
+    box.querySelector(".result").textContent = message;
   }
-
-  function validate() {
-    clearErrors();
-    const errors = [];
-    if (!inputs.name.value.trim()) errors.push(["name", "Full name is required"]);
-    if (!inputs.email.value.includes("@")) errors.push(["email", "Enter a valid email address"]);
-    if (inputs.referral.value && inputs.referral.value.length < 4) {
-      errors.push(["referral", "Referral codes contain at least four characters"]);
-    }
-
-    errors.forEach(([field, message]) => {
-      const host = document.querySelector(`[data-field="${field}"]`);
-      host.classList.add("invalid");
-      host.querySelector(".field-error").textContent = message;
-    });
-
-    const valid = errors.length === 0;
-    const lines = errors.length
-      ? errors.map(([field, message], index) =>
-          `<div class="result-line"><b>${index + 1}.</b> ${field} → ${message}</div>`).join("")
-      : '<div class="result-line"><b>errors:</b> [:]</div>';
-    const focus = errors.length
-      ? `<span class="focus-chip">focus → ${errors[0][0]}</span>`
-      : '<span class="focus-chip" style="border-color:var(--green);color:var(--green)">ready to submit</span>';
-
-    result.innerHTML =
-      `<div class="result-head"><b>ValidationResult</b><span class="result-state ${valid ? "good" : "bad"}">${valid ? "valid" : `${errors.length} error${errors.length === 1 ? "" : "s"}`}</span></div>` +
-      lines + focus;
+  let order, filled, checked;
+  function act(i) {
+    if (i < 0) { order = ["A","B"]; filled = false; checked = true; }
+    if (i === 0) order.reverse();
+    if (i === 1) filled = !filled;
+    if (i === 2) checked = !filled;
+    controls[1].textContent = filled ? "Clear B’s name" : "Fill B’s name";
+    const rows = order.map(id => id === "A" ? "A · Jules" : "B · " + (filled ? "Sam" : "Empty") + (checked ? " · Error" : ""));
+    show([...rows, checked ? "guests[B].name" : "None", order[0] + " · name"],
+      i === 1 ? "The binding changed. The previous validation result still describes the last pass." :
+      i === 0 ? "The first field changed. The path for guest B did not." :
+      checked ? "A validation pass found a missing name on B. Both rows are mounted in this example." : "The latest pass found two names. Neither row has an error.");
   }
-
-  document.getElementById("validate-run").addEventListener("click", validate);
-  document.getElementById("validate-fill").addEventListener("click", () => {
-    inputs.name.value = "Ada Lovelace";
-    inputs.email.value = "ada@example.com";
-    inputs.referral.value = "ANALYTICAL";
-    validate();
-  });
-  document.getElementById("validate-reset").addEventListener("click", () => {
-    Object.values(inputs).forEach(input => { input.value = ""; });
-    clearErrors();
-    result.innerHTML = '<div class="result-head"><b>ValidationResult</b><span class="result-state">not run</span></div><div class="result-line">A pass starts by clearing the previous snapshot.</div>';
-  });
-})();
-
-/* ---------------- focus order ---------------- */
-(function () {
-  const host = document.getElementById("focus-order");
-  const note = document.getElementById("focus-note");
-  let rows;
-  let focused;
-  let thirdMounted;
-
-  function reset() {
-    rows = [
-      { id: "attendee-1", name: "Ada", mounted: true },
-      { id: "attendee-2", name: "Grace", mounted: true },
-      { id: "attendee-3", name: "Linus", mounted: false }
-    ];
-    focused = "attendee-1";
-    thirdMounted = false;
-    note.textContent = "The dashed row exists in the model and focus order but is currently outside the lazy container's mounted region.";
-    render();
-  }
-
-  function render() {
-    host.innerHTML = "";
-    rows.forEach((row, index) => {
-      row.mounted = row.id !== "attendee-3" || thirdMounted;
-      const element = document.createElement("div");
-      element.className = "focus-row" + (row.id === focused ? " current" : "") + (row.mounted ? "" : " offscreen");
-      element.innerHTML =
-        `<span class="focus-num">0${index + 1}</span>` +
-        `<span class="focus-name">attendees[${row.id}].name · ${row.name}</span>` +
-        `<span class="focus-badge">${row.id === focused ? "focused" : row.mounted ? "mounted" : "off-screen"}</span>`;
-      host.appendChild(element);
-    });
-  }
-
-  document.getElementById("focus-next").addEventListener("click", () => {
-    if (!rows.length) return;
-    const current = rows.findIndex(row => row.id === focused);
-    const next = rows[(current + 1) % rows.length];
-    focused = next.id;
-    if (!next.mounted) {
-      thirdMounted = true;
-      note.innerHTML = `<b>${next.id}</b> was off-screen. Firma kept its path in focus order, requested a scroll, then assigned focus after it mounted.`;
-    } else {
-      note.innerHTML = `Moved through the reconciled visual order to <b>${next.id}</b>.`;
-    }
-    render();
-  });
-
-  document.getElementById("focus-move").addEventListener("click", () => {
-    if (rows.length < 2) return;
-    const first = rows.shift();
-    rows.splice(1, 0, first);
-    note.innerHTML = `<b>${first.id}</b> moved by stable ID. Its field path and current focus moved with the row.`;
-    render();
-  });
-
-  document.getElementById("focus-toggle").addEventListener("click", () => {
-    thirdMounted = !thirdMounted;
-    note.textContent = thirdMounted
-      ? "The lazy region now reports attendee-3 as mounted; the persistent order itself did not need to change."
-      : "attendee-3 unmounted again, but remains available to a future scroll-and-focus request.";
-    render();
-  });
-
-  document.getElementById("focus-remove").addEventListener("click", () => {
-    const index = rows.findIndex(row => row.id === focused);
-    if (index < 0) return;
-    const removed = rows[index];
-    rows.splice(index, 1);
-    focused = rows.length ? rows[Math.min(index, rows.length - 1)].id : null;
-    note.innerHTML = `<b>${removed.id}</b> was removed. Firma pruned its paths and continued from the nearest remaining field.`;
-    render();
-  });
-
-  document.getElementById("focus-reset").addEventListener("click", reset);
-  reset();
+  controls.forEach((button, index) => button.addEventListener("click", () => act(index === controls.length - 1 ? -1 : index)));
+  act(-1);
+  box.querySelector(".widget-body").hidden = false;
 })();
 </script>
 </body>
