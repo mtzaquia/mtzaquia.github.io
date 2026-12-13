@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>How Ensemble lets a SwiftUI screen load in pieces — mz</title>
-<meta name="description" content="A balance, a list of purchases and a badge can all be ready at different times. Give each piece its own data and let each view decide what to show while it waits.">
+<title>Loading data in SwiftUI with Ensemble — mz</title>
+<meta name="description" content="My balance is cached locally, my purchases are still loading and I’d like to refresh both. I’d also like to keep using the screen in the meantime.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="How Ensemble lets a SwiftUI screen load in pieces">
-<meta property="og:description" content="A balance, a list of purchases and a badge can all be ready at different times. Give each piece its own data and let each view decide what to show while it waits.">
+<meta property="og:title" content="Loading data in SwiftUI with Ensemble">
+<meta property="og:description" content="My balance is cached locally, my purchases are still loading and I’d like to refresh both. I’d also like to keep using the screen in the meantime.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 </head>
@@ -16,9 +16,9 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">👯</span> &nbsp; <time datetime="2026-07-24">July 24, 2026</time> · 9 min read</div>
-    <h1>How Ensemble lets a SwiftUI screen load in pieces</h1>
-    <p class="sub">A balance, a list of purchases and a badge can all be ready at different times. Give each piece its own data and let each view decide what to show while it waits.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">👯</span> &nbsp; <time datetime="2026-07-24">July 24, 2026</time> · 10 min read</div>
+    <h1>Loading data in SwiftUI with Ensemble</h1>
+    <p class="sub">My balance is cached locally, my purchases are still loading and I’d like to refresh both. I’d also like to keep using the screen in the meantime.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-ensemble" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-ensemble)"/><g stroke="#f4afce" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="68" y="48" width="166" height="156" rx="12" fill="#122b36"/><circle cx="90" cy="85" r="8" fill="#f4afce"/><path d="M111 80 h72 m-72 10 h48" /><circle cx="90" cy="125" r="8" fill="#f4afce"/><path d="M111 120 h84 m-84 10 h56" /><circle cx="90" cy="165" r="8" fill="#f4afce"/><path d="M111 160 h96 m-96 10 h64" /><rect x="306" y="48" width="166" height="156" rx="12" fill="#122b36"/><circle cx="328" cy="85" r="8" fill="#f4afce"/><path d="M349 80 h72 m-72 10 h48" /><circle cx="328" cy="125" r="8" fill="#f4afce"/><path d="M349 120 h84 m-84 10 h56" /><circle cx="328" cy="165" r="8" fill="#f4afce"/><path d="M349 160 h96 m-96 10 h64" /><rect x="335" y="72" width="108" height="108" rx="5" fill="#122b36"/><path d="M389 87L420 145H358Z" /><path d="M389 106v17" /><circle cx="389" cy="134" r="2" fill="#f4afce"/><path d="M246 126H293l-10 -10m10 10-10 10" /></g></svg>
   <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/ensemble/releases/tag/v3.1.0">Release 3.1.0</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
@@ -29,27 +29,27 @@
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">The spinner that swallowed the screen</a></li>
-    <li><a href="#state">Two things can be true</a></li>
-    <li><a href="#owners">Let the model own the connection</a></li>
-    <li><a href="#composition">Two sections and one pull to refresh</a></li>
-    <li><a href="#policy">What a placeholder is allowed to do</a></li>
-    <li><a href="#reload">What does another load mean?</a></li>
-    <li><a href="#recovery">Failure can be one element in a stream</a></li>
-    <li><a href="#ordering">The account changes</a></li>
-    <li><a href="#verdict">Keep the useful parts of the screen</a></li>
+    <li><a href="#problem">What exactly is loading?</a></li>
+    <li><a href="#state">ViewData</a></li>
+    <li><a href="#owners">Providing a data source</a></li>
+    <li><a href="#composition">Putting the view together</a></li>
+    <li><a href="#policy">Can I keep displaying the previous value?</a></li>
+    <li><a href="#reload">Reloading</a></li>
+    <li><a href="#recovery">Receiving updates</a></li>
+    <li><a href="#ordering">Switching accounts</a></li>
+    <li><a href="#verdict">Where does Continuum fit in?</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>The spinner that swallowed the screen</h2>
-<p class="lede">A new purchase arrives. The activity list needs to refresh. Should the whole account screen disappear behind a spinner? Should the old balance stay visible? What happens to the badge in the tab bar?</p>
-<p>One loading flag is enough for the first prototype. It starts to look expensive when a failed request for recent purchases takes down a perfectly good account summary. Split the flag into three and you’re still left deciding which view starts the work and whether the badge needs a second subscription.</p>
-<p>Ensemble divides the job between a producer, a piece of presentation state called <code>ViewData</code> and a SwiftUI view called <code>AsyncContent</code>. The producer knows where a value comes from. The presentation state remembers the latest successful answer and what’s happening now. Each view chooses how to render those facts.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>What exactly is loading?</h2>
+<p class="lede">Let’s say I have a view displaying my account balance and a list of recent purchases, and I can pull to refresh both. I’d like to display my balance as soon as I have it, regardless of how long it takes to load the purchases.</p>
+<p>I could have an <code>isLoading</code> property per request, one for each of the results and, well, I should probably account for errors as well. If the user pulls to refresh, do I set everything to <code>nil</code> and start over? I quite like being able to continue reading through the list while it’s being updated.</p>
+<p>With Ensemble, you can have a <code>ViewData</code> for each of the values you’re interested in and use <code>AsyncContent</code> to decide how you’d like to display them. You can also have multiple views displaying the same data, each with its own loading and error handling behaviour.</p>
 </section>
 <section>
-<h2 id="state"><span class="kicker">Part 2</span>Two things can be true</h2>
-<p>Suppose we know the balance was €40 when the app last opened. A refresh starts. The best figure we have is still €40. The request fails. We can now tell the reader both what we know and why it might be out of date.</p>
+<h2 id="state"><span class="kicker">Part 2</span>ViewData</h2>
+<p>Assuming I had €40 the last time I opened the app, here’s what a <code>ViewData&lt;Int&gt;</code> could look like over the course of a few updates. Pay particular attention to what happens when the request fails.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Following a balance through one refresh"><table>
 <thead>
 <tr><th>Event</th><th>Phase</th><th>Latest value</th></tr>
@@ -61,12 +61,13 @@
 <tr><td>Receive a fresh result</td><td>Success</td><td>€47</td></tr>
 <tr><td>Reset the presentation</td><td>Empty</td><td>Unavailable</td></tr>
 </tbody></table></div>
-<p>Read <code>phase</code> to see how the request is going and <code>latestValue</code> to find out what you can display. The latter is a <code>ViewDataAvailability</code>. A successful empty collection is available. If a profile allows an optional nickname, a successful <code>nil</code> is also available. Treating every empty answer as loading would leave a brand-new account full of skeleton rows forever.</p>
-<p>A view can use a manually managed <code>ViewData</code> for an isolated operation. For a screen that stays around while data changes, it helps to give the connection a home too.</p>
+<p>I can access both <code>phase</code> and <code>latestValue</code>. The latter is a <code>ViewDataAvailability</code>, which allows me to differentiate between having no value yet and having successfully loaded a value that happens to be <code>nil</code>.</p>
+<p>An empty list of purchases is a good example as well. If we’ve successfully loaded an empty array, we can tell the user they haven’t bought anything yet. Otherwise, we’d be showing a placeholder for as long as it takes them to buy something.</p>
+<p>You can manage a <code>ViewData</code> yourself. For this example, though, I’d like the data to be loaded when it’s first needed and to keep receiving updates for as long as I have my model around.</p>
 </section>
 <section>
-<h2 id="owners"><span class="kicker">Part 3</span>Let the model own the connection</h2>
-<p>Here’s a small account model with two independent sources. The first can display a balance immediately. The other starts with no purchases available. Each example stream emits one answer and finishes, so we can exercise the whole flow without a service.</p>
+<h2 id="owners"><span class="kicker">Part 3</span>Providing a data source</h2>
+<p>Let’s define a data source for each of our properties. I already have a balance cached locally, so I’ll use that as the initial value. For the sake of simplicity, both streams will yield a single value and finish.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Ensemble
 import SwiftUI
 enum AccountIssue: Error { case offline }
@@ -93,12 +94,12 @@ final class AccountModel {
         }
     }
 }</code></pre>
-<p><code>@ViewDataSource</code> gives each property a stable <code>ViewData</code> instance. The first read evaluates its optional seed synchronously. Reading the seed leaves the producer dormant. Keep that work to a quick lookup of a value already in memory. In an <code>@Observable</code> model, place <code>@ObservationIgnored</code> after the source macro.</p>
-<p>The first <code>AsyncContent</code> that renders a property requests its connection. A second reader of the same property shares it. Hiding a tab leaves the subscription alive while the model lives. Releasing the owner cancels it. Decide where to keep the model by asking how long the work should be useful.</p>
+<p><code>@ViewDataSource</code> takes care of creating and holding on to the <code>ViewData</code> instance. The first time you access <code>balance</code>, the <code>initial</code> closure is evaluated synchronously, so make sure whatever you do in there is quick. We haven’t started consuming the stream yet. If your model is <code>@Observable</code>, add <code>@ObservationIgnored</code> after <code>@ViewDataSource</code>.</p>
+<p>When you use <code>balance</code> with <code>AsyncContent</code>, it’ll request a connection. Using it again in another view will reuse the existing one. This means I can switch tabs and keep receiving updates, assuming I’m still holding on to the model. Once the model is deallocated, the subscription is cancelled.</p>
 </section>
 <section>
-<h2 id="composition"><span class="kicker">Part 4</span>Two sections and one pull to refresh</h2>
-<p>The account screen can now put the cached balance above a list that’s still loading. Pulling to refresh gives both sources a chance to update without making their rendering depend on one another.</p>
+<h2 id="composition"><span class="kicker">Part 4</span>Putting the view together</h2>
+<p>We can now have each section load independently and still support a single pull-to-refresh action for the entire view.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 2"><code>struct AccountScreen: View {
     @State private var model = AccountModel()
     var body: some View {
@@ -136,14 +137,15 @@ final class AccountModel {
         }
     }
 }</code></pre>
-<p><code>AsyncContent</code> adds no layout container. A row, a list section and a full screen can all use the same presentation rules. These static sample rows use indices. Give real purchases stable IDs when live updates can insert or reorder them.</p>
-<p>One small trap is a badge that decides whether to construct the list at all. Reading <code>latestValue</code> is passive. If the badge is the only reader, call <code>model.purchases.connect()</code> during startup. Otherwise the app can wait for a value before constructing the very view that would start loading it.</p>
+<p><code>AsyncContent</code> doesn’t impose any particular layout, so you can use it for an entire screen or, as we did here, within a section of a <code>List</code>. I’m using indices for our static purchases. Make sure to use stable IDs if yours can move around.</p>
+<p>One thing to keep in mind is that reading <code>latestValue</code> alone won’t connect the source. Say you want to show a badge with the number of purchases before the user ever opens this screen. If you’re relying on this particular <code>AsyncContent</code> to connect it, you’ll be waiting for the user to open the screen. In this case you can call <code>model.purchases.connect()</code> yourself.</p>
 </section>
 <section>
-<h2 id="policy"><span class="kicker">Part 5</span>What a placeholder is allowed to do</h2>
-<p>The content builder gets a value and its origin. <code>.latest</code> means a current success, <code>.retained</code> a previous success and <code>.placeholder</code> something supplied by the view to lay out an empty or loading region. The placeholder never enters the model. Redact that case alone, and disable actions that shouldn’t work on sample rows.</p>
-<p>A loading policy can hide the region, retain useful content or supply a placeholder when there’s nothing to retain. A failure builder adds another choice. Its default <code>.failureContent</code> shows the error. With <code>.retained</code>, a previous success takes precedence and the failure builder handles the case with nothing to show.</p>
-<p>Try the same balance in two places. Send the newer local figure with a refresh error, start a retry and deliver the next result. Then switch accounts. The model uses a producer that can send a value and an error together.</p>
+<h2 id="policy"><span class="kicker">Part 5</span>Can I keep displaying the previous value?</h2>
+<p>Yes, and you can also tell where the value you’re displaying came from. Have another look at the second parameter in the content closure. You’ll get <code>.latest</code> for the latest success, <code>.retained</code> for a previous one and <code>.placeholder</code> for the value you provided as a placeholder.</p>
+<p>This is how we’re able to redact just the placeholder in the example above. The purchase named “Purchase” never makes it into the model. If your rows are tappable, you may want to disable them while displaying placeholders as well.</p>
+<p>While loading, you can hide the content, retain it or provide a placeholder if there’s nothing to retain. For failures, the default <code>.failureContent</code> displays your failure view. We’ve opted for <code>.retained</code> for our purchases, so we’ll only get to the failure closure if we don’t have anything else to show.</p>
+<p>Now, would you use the same configuration to display a balance on an account overview and on a payment screen? Try refreshing below. In this example, the source can give us an updated local balance and a refresh error at the same time.</p>
 <div class="widget" id="ensemble-model" role="group" aria-labelledby="ensemble-question">
   <div class="widget-title" id="ensemble-question">Model · What should each view draw?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
@@ -154,11 +156,12 @@ final class AccountModel {
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>The summary can keep showing the best known figure with a warning nearby. A payment screen might require a fresh result. Both views saw the same update. Choosing a presentation policy leaves the actual decision to authorise payment with the app.</p>
+<p>I’d be fine with displaying the last known balance alongside a warning on the overview. On the payment screen, I may want to ask the user to retry. We can make that decision independently for each view, while using the very same <code>ViewData</code>. The app still has to decide whether to authorise the payment.</p>
 </section>
 <section>
-<h2 id="reload"><span class="kicker">Part 6</span>What does another load mean?</h2>
-<p>For the short streams above, another request means making another sequence. For an ongoing subscription, recreating the stream could lose events or duplicate work. Ensemble supports three ways to describe that difference.</p>
+<h2 id="reload"><span class="kicker">Part 6</span>Reloading</h2>
+<p>Our streams finish as soon as they’ve emitted a value. In order to refresh them, we can just create new ones. What if we’re already listening for changes to a database, though? I’d like to keep listening while I fetch the latest purchases and update the database.</p>
+<p>Depending on how your source works, you have three options.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Choosing a source"><table>
 <thead>
 <tr><th>Source declaration</th><th>What refresh does</th></tr>
@@ -167,12 +170,12 @@ final class AccountModel {
 <tr><td><code>make:</code> with <code>refresh:</code></td><td>A hot source keeps listening. The refresh closure requests new data from the producer.</td></tr>
 <tr><td><code>updates:</code></td><td>A loadable producer supplies a seed, updates and an explicit load method for the selected identity.</td></tr>
 </tbody></table></div>
-<p>A hot refresh closure should await the actual work. A cold stream that never finishes could keep the refresh control waiting indefinitely. For a loadable producer, the load method can finish before the corresponding element arrives on the stream.</p>
+<p>It’s worth mentioning that, when using a cold source, a stream that never finishes may leave your refresh control spinning indefinitely. For a hot source, make sure your refresh closure awaits the work. For a loadable source, the call to load may return before the corresponding update arrives.</p>
 </section>
 <section>
-<h2 id="recovery"><span class="kicker">Part 7</span>Failure can be one element in a stream</h2>
-<p>A stream of <code>Result</code> values can emit a failure and recover with a success later. If iteration itself throws, that subscription ends. An explicit reload can start another one. During retry from visible failure content the view keeps that content until a new outcome arrives, avoiding a flash of placeholders between failures.</p>
-<p>The balance model above illustrates one reason to adopt <code>ViewDataLoadableSource</code>. A producer can have a native event carrying both the latest figure and a refresh error. In its <code>viewDataReceive(_:into:)</code> implementation, apply the value first and then the failure. Here’s the mapping as a helper.</p>
+<h2 id="recovery"><span class="kicker">Part 7</span>Receiving updates</h2>
+<p>There’s a reason I used an <code>AsyncStream</code> of <code>Result</code> in the first example. I can yield a failure and still yield a success later on. If iteration itself throws, I’ll need to subscribe again, which I can do by explicitly reloading. When retrying from the failure view, Ensemble keeps it visible until we have another result.</p>
+<p>If you’re implementing <code>ViewDataLoadableSource</code>, you can customise how an update is applied by implementing <code>viewDataReceive(_:into:)</code>. For instance, here’s a helper you could call from that method to handle the balance and error we’ve seen above.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 3"><code>enum BalanceEvent {
     case amount(Int)
     case refreshFailed(retained: Int, error: any Error)
@@ -190,25 +193,25 @@ func apply(_ event: BalanceEvent, to sink: ViewDataSink&lt;Int&gt;) {
         sink.reset()
     }
 }</code></pre>
-<p>The calls apply synchronously to a current sink. Reversing them would leave the presentation in success. For ordinary events the default receiver can use the producer’s single-update mapping.</p>
+<p>The order of those two calls matters. They’re applied synchronously to the current sink. Swap them around and you’ll end up in the success phase. For a single update you can stick with the default receiver and provide the mapping.</p>
 </section>
 <section>
-<h2 id="ordering"><span class="kicker">Part 8</span>The account changes</h2>
-<p>A filter change can leave the old list useful while new results arrive. Switching to another person’s account is different. An <code>id:</code> key path tells the macro which observed inputs define the connection. A regular factory can retain a previous success across rebinding. Reset it before changing identity if that value must go away.</p>
-<p>A connected loadable source instead reads the new producer’s availability. An unavailable seed clears the old balance. The previous subscription and loads are cancelled and an obsolete sink can’t write into the new connection. The producer still owns the ordering of overlapping requests for the same identity.</p>
+<h2 id="ordering"><span class="kicker">Part 8</span>Switching accounts</h2>
+<p>Retaining the previous purchases while changing a filter may be desirable. Retaining them while switching accounts? Probably not. With the <code>id:</code> key path you can tell the macro which observed inputs define a connection. A regular factory may retain the previous value when reconnecting, so reset it before changing accounts if needed.</p>
+<p>A connected loadable source will use the new producer’s availability. If there’s no initial balance available, the previous one is cleared. The old subscription and loads are cancelled and the old sink can no longer update the new connection. Ordering requests for the same account is still up to your implementation.</p>
 <details class="api"><summary>Tracing a loadable source through its lifetime</summary><div class="api-body"><p>The first property read obtains the producer and its seed. Connection creates an iterator before the initial load. A producer that registers asynchronously needs to buffer or replay early events.</p><p>A bare <code>reload()</code> can join initial work. A reasoned reload forwards its reason even during that work. A failure retry requests <code>.reload(.userInitiated)</code>.</p><p>For a test, read the seed before connecting, then drive the stream through success, failure and reset. Check both the phase and the retained value after each step.</p></div></details>
 </section>
 <section>
-<h2 id="verdict"><span class="kicker">Part 9</span>Keep the useful parts of the screen</h2>
-<p>Ensemble earns its place when several regions have independent answers to “are we ready?” A short operation entirely owned by one button can stay local. The library doesn’t decide what information is fresh enough or how to persist it. A repository or a Continuum bucket can own those decisions.</p>
-<p>The next time a purchase arrives, the list can update, the badge can follow the same connection and the balance can stay exactly where the reader left it.</p>
+<h2 id="verdict"><span class="kicker">Part 9</span>Where does Continuum fit in?</h2>
+<p>If you’ve also had a look at Continuum, you may be wondering why we need both. Where do I get my purchases from? How long are they valid for? Should I persist them? Those are all questions I’d expect my repository, possibly backed by a Continuum bucket, to answer.</p>
+<p>Whether I’d like to keep those purchases on screen, redact a few rows or display a retry button depends very much on where I’m using them. That’s the bit I’d leave to Ensemble.</p>
 </section>
 </article>
 </div>
 <footer>
-  <div class="foot-label">Source notes · Revised December 12, 2026</div>
+  <div class="foot-label">Source notes · Revised December 13, 2026</div>
   <p><a href="https://github.com/mtzaquia/ensemble/tree/v3.1.0">Ensemble</a> · Release 3.1.0. Reviewed the manifest, <a href="https://github.com/mtzaquia/ensemble/blob/v3.1.0/docs/source-backed-data.md">source-backed data guide</a>, <a href="https://github.com/mtzaquia/ensemble/tree/v3.1.0/Sources">source</a>, <a href="https://github.com/mtzaquia/ensemble/tree/v3.1.0/Tests">tests</a> and sample app. The two screens illustrate the policy choices in <a href="https://github.com/mtzaquia/ensemble/blob/v3.1.0/docs/presentation-policies.md">AsyncContent</a> and the loadable source tests. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="firma.html">Building a SwiftUI booking form with Firma →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="firma.html">Building and validating SwiftUI forms with Firma →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>

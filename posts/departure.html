@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mapping a SwiftUI app with Departure — mz</title>
-<meta name="description" content="Open a product from a list or a notification, present checkout and bring a receipt back. See how a route map lets each feature describe where it can take the user.">
+<title>Navigating a SwiftUI app with Departure — mz</title>
+<meta name="description" content="Opening a product from a push notification should be just as straightforward as opening it from the list of products. Even if I haven’t opened the list yet.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="Mapping a SwiftUI app with Departure">
-<meta property="og:description" content="Open a product from a list or a notification, present checkout and bring a receipt back. See how a route map lets each feature describe where it can take the user.">
+<meta property="og:title" content="Navigating a SwiftUI app with Departure">
+<meta property="og:description" content="Opening a product from a push notification should be just as straightforward as opening it from the list of products. Even if I haven’t opened the list yet.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 </head>
@@ -16,9 +16,9 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">🛫</span> &nbsp; <time datetime="2026-07-15">July 15, 2026</time> · 10 min read</div>
-    <h1>Mapping a SwiftUI app with Departure</h1>
-    <p class="sub">Open a product from a list or a notification, present checkout and bring a receipt back. See how a route map lets each feature describe where it can take the user.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">🛫</span> &nbsp; <time datetime="2026-07-15">July 15, 2026</time> · 12 min read</div>
+    <h1>Navigating a SwiftUI app with Departure</h1>
+    <p class="sub">Opening a product from a push notification should be just as straightforward as opening it from the list of products. Even if I haven’t opened the list yet.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-departure" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-departure)"/><g stroke="#c6b3ff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M68 185H455 M116 185C198 185 190 90 266 90H424 M241 185C312 185 296 130 365 130H444" /><circle cx="89" cy="185" r="7" fill="#c6b3ff"/><circle cx="195" cy="141" r="7" fill="#c6b3ff"/><circle cx="269" cy="90" r="7" fill="#c6b3ff"/><circle cx="328" cy="139" r="7" fill="#c6b3ff"/><circle cx="412" cy="185" r="7" fill="#c6b3ff"/><path d="M272 73C302 20 384 21 424 59" stroke-dasharray="6 7"/><path d="M383 58l65 -19 -25 44 -8 -19Z" fill="#c6b3ff"/><path d="M415 64l33 -25" stroke="#122b36"/></g></svg>
   <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/departure/releases/tag/v3.3.2">Release 3.3.2</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
@@ -29,40 +29,40 @@
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">There’s more than one way into a shop</a></li>
-    <li><a href="#model">Start with the nouns</a></li>
-    <li><a href="#map">Draw the paths through the app</a></li>
-    <li><a href="#pipeline">Give the routes somewhere to appear</a></li>
-    <li><a href="#unwinding">Finish checkout and return a value</a></li>
-    <li><a href="#presentation">Choose what going back means</a></li>
-    <li><a href="#branches">Add Saved and Shop tabs</a></li>
-    <li><a href="#actions">When navigation is only a step</a></li>
-    <li><a href="#priority">A screen shared by every feature</a></li>
-    <li><a href="#simulator">Take away the native host</a></li>
-    <li><a href="#verdict">The second way into the shop</a></li>
+    <li><a href="#problem">Getting from A to B</a></li>
+    <li><a href="#model">Declaring routes</a></li>
+    <li><a href="#map">Mapping routes to destinations</a></li>
+    <li><a href="#pipeline">Setting up the router</a></li>
+    <li><a href="#unwinding">Getting a result back</a></li>
+    <li><a href="#presentation">Presentation styles</a></li>
+    <li><a href="#branches">What about tabs?</a></li>
+    <li><a href="#actions">Performing an action</a></li>
+    <li><a href="#priority">Global routes</a></li>
+    <li><a href="#simulator">Dismissing the sheet underneath</a></li>
+    <li><a href="#verdict">Handling the notification</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>There’s more than one way into a shop</h2>
-<p class="lede">On a small shopping app the first route is easy. Tap a product in a list and a navigation link pushes the details. One afternoon the same product needs to open from a saved item. Then it needs to open from a notification, possibly while the customer is halfway through something else.</p>
-<p>A notification handler can know the product ID. It’s a strange place to put knowledge about which tab owns the catalog, whether it’s mounted or what should happen to the sheet in front of it. Putting all of that in the product view makes the view just as awkward to reuse.</p>
-<p>Departure gives the caller a small vocabulary of requests. A <strong>route</strong> carries data, a <strong>map</strong> declares where it can go, a <strong>destination</strong> builds the view and a <strong>router</strong> issues the request from a particular place. We’ll use all four to build a shop.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>Getting from A to B</h2>
+<p class="lede">A <code>NavigationLink</code> would probably be my first choice for navigating from a list of products to the details of a given product. If I can also save products for later, I can use another <code>NavigationLink</code> in my list of favourites. So far, so good.</p>
+<p>Now I’d like to do the same from a push notification. Do I have to select the shop tab first? What if I’m already looking at that product? What if I have a sheet presented on top of it?</p>
+<p>The idea behind Departure is that I should be able to request a product by ID and leave the actual navigation up to the app. In order to do that, we’ll need a <strong>route</strong>, a <strong>map</strong> describing where that route is available, a <strong>destination</strong> to build the corresponding view and a <strong>router</strong> to request it.</p>
 </section>
 <section>
-<h2 id="model"><span class="kicker">Part 2</span>Start with the nouns</h2>
-<p>The catalog needs a product ID. Checkout needs to know what we’re buying. A shared verification prompt can be opened from several places. These types are small enough to live in a domain module that has no dependency on the screens that display them.</p>
+<h2 id="model"><span class="kicker">Part 2</span>Declaring routes</h2>
+<p>A route can be as simple as a struct conforming to <code>Route</code>. In our case, both the product details and the checkout need a product ID. I’d also like to be able to verify my account from anywhere in the app. I’ll leave the implementation of the actual views for later.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Departure
 import SwiftUI
 struct Product: Route, Equatable { let idNumber: Int }
 struct Checkout: Route { let product: Int }
 struct Verify: Route, Equatable {}
 struct Receipt: Sendable { let product: Int }</code></pre>
-<p>The product value can participate in equality. Opening product 7 twice can bring the user back to an existing product 7. A checkout is a separate occurrence with its own lifetime. The receipt is an answer we want to carry out of checkout.</p>
+<p>I’ve deliberately made <code>Product</code> conform to <code>Equatable</code>. If we’re looking at product 7 and request product 7 again, we may be able to reuse the existing presentation. I’d like each checkout to be independent, though, so I’ve left that conformance out. <code>Receipt</code> is the result I’d like to get back once we’re done checking out.</p>
 </section>
 <section>
-<h2 id="map"><span class="kicker">Part 3</span>Draw the paths through the app</h2>
-<p>Start at the root. A product pushes onto the shop’s stack. Checkout belongs to the product. Verification can cover whichever feature is active. The first half of the map declares those relationships. The second half supplies the SwiftUI builders.</p>
+<h2 id="map"><span class="kicker">Part 3</span>Mapping routes to destinations</h2>
+<p>I want to push a product onto a navigation stack and, from there, present the checkout as a sheet. Account verification can also be presented as a sheet, but should be available everywhere. Here’s how I’d define that in Departure.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 2"><code>@MainActor
 let shopRoutes = RootRouteMap {
     Push(Product.self) {
@@ -84,12 +84,13 @@ let shopRoutes = RootRouteMap {
         }
     }
 }</code></pre>
-<p>The nesting matters. A request at the root can find Product. An ordinary request for Checkout needs a product scope to exist. Adding a destination builder to the catalog doesn’t make its route available from every screen. That’s a decision for the map.</p>
-<p>A feature can contribute its own <code>RouteMap</code> and destination values. The enclosing map can fill in missing builders. The root binds the combined catalog without building every view. Reusing the same destination value is fine. Distinct builders competing for the same route type conflict across the catalog, so decide which feature owns that implementation.</p>
+<p>Notice that <code>Sheet(Checkout.self)</code> is nested within <code>Push(Product.self)</code>. I can request a product from the root of the app, but I need to have a product in the hierarchy to request a checkout. Providing a <code>RouteDestination</code> for it alone won’t make it accessible from the root.</p>
+<p>Do I need to declare every single route in the same file? No. A feature can provide its own <code>RouteMap</code> and destinations, and you can provide any missing destinations when composing the maps. The root puts those definitions together without having to initialise all of your views.</p>
+<p>Make sure you only provide one implementation of a destination for a given route type across the entire map. You can reuse the same destination value, but two different builders for the same route will conflict.</p>
 </section>
 <section>
-<h2 id="pipeline"><span class="kicker">Part 4</span>Give the routes somewhere to appear</h2>
-<p>Install <code>WithRouter</code> around the shop. The explicit root owner gives us a handle for external events. The catalog gets a scoped router from SwiftUI’s environment.</p>
+<h2 id="pipeline"><span class="kicker">Part 4</span>Setting up the router</h2>
+<p>I’m creating a <code>RootRouter</code> myself as I’ll need to access it from outside the view hierarchy later on. Within the hierarchy, you can get a router from the environment, as you’d normally do with <code>dismiss</code>, for instance.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 3"><code>struct Shop: View {
     @State private var owner = RootRouter()
     var body: some View {
@@ -108,13 +109,13 @@ struct CatalogPage: View {
         }
     }
 }</code></pre>
-<p>Put <code>.routing()</code> on the content <strong>inside</strong> the stack. A modifier outside a stack created by its child can’t install a push destination inside it. Departure binds the current scope automatically and leaves the choice of navigation container to you. Keep the root owner stable. Its first installed map describes that owner’s lifetime.</p>
-<p>A scope is a place in the live route tree. A scoped router remembers where it came from. If a button starts some asynchronous work, then its screen leaves, a stored router won’t redirect the result to whichever screen happens to be visible later. That’s a useful default for a button.</p>
-<p>For a notification, choose the origin deliberately. With the same root owner, <code>await owner.root.present(Product(idNumber: 7))</code> issues the request from the application root. <code>owner.current</code> instead captures the foreground scope at the moment you read it.</p>
+<p>There’s a reason <code>.routing()</code> is applied to <code>CatalogPage</code> here. Departure doesn’t create a <code>NavigationStack</code> for you. In order to push our product, we need to apply the modifier to the content <strong>inside</strong> the stack. Also, hold on to the root router. The first map installed on that instance defines its routes for its lifetime.</p>
+<p>The router you get from the environment is scoped to where you got it from. Say I tap a button, we start an asynchronous operation and I dismiss the view before it finishes. I wouldn’t expect the result of that operation to suddenly present something on the view I’m looking at now.</p>
+<p>Back to our notification. Having access to the same <code>owner</code>, I can call <code>await owner.root.present(Product(idNumber: 7))</code>. If I wanted to request something from the currently active scope, I could get a router via <code>owner.current</code>. Bear in mind that “current” refers to the moment you access the property.</p>
 </section>
 <section>
-<h2 id="unwinding"><span class="kicker">Part 5</span>Finish checkout and return a value</h2>
-<p>Showing the sheet is only half the journey. The product page wants to know whether a receipt came back. A typed unwind handler lets the child finish without holding a reference to its parent.</p>
+<h2 id="unwinding"><span class="kicker">Part 5</span>Getting a result back</h2>
+<p>We can now present the checkout. How do we go about letting the product page know that an order was placed? We could pass a closure along, but we’d have to make sure it got all the way to whichever view happens to complete the order.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 4"><code>struct ProductPage: View {
     let number: Int
     @Environment(\.router) private var router
@@ -149,11 +150,12 @@ struct CheckoutPage: View {
         }
     }
 }</code></pre>
-<p>Run <code>Shop()</code> and try dismissing checkout with a swipe. Open it again and finish the demo order. Only the second exit carries a receipt. A payload-free handler can observe a normal dismissal separately. Departure looks for a matching handler starting at the surviving landing scope and moving toward the root.</p>
-<p>The close action targets the occurrence it captured. From several pushes inside a sheet, use <code>.nearestModal</code> to dismiss the enclosing modal flow. An unwind from a route type can remove a specific ancestor and its descendants. Await teardown before continuing and use a router whose scope survived the trip.</p>
+<p>Put the examples together, run <code>Shop()</code> and try swiping the checkout sheet away. Now open it again and tap “Finish demo order”. Both dismiss the sheet, but only the latter gives us a <code>Receipt</code>.</p>
+<p>You can also register a handler without a payload for an ordinary dismissal. Departure looks for a matching handler starting at the scope you’re returning to and works its way up towards the root.</p>
+<p><code>@UnwindRoute</code> refers to that particular presentation. If you have a whole navigation stack within a sheet, you can use <code>.nearestModal</code> to dismiss the sheet from further down the stack. You can also unwind from a given route type, dismissing it and its descendants. If you plan on navigating again afterwards, await the unwind and make sure you’re using a router that’s still around.</p>
 </section>
 <section>
-<h2 id="presentation"><span class="kicker">Part 6</span>Choose what going back means</h2>
+<h2 id="presentation"><span class="kicker">Part 6</span>Presentation styles</h2>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Which relationship fits this screen?"><table>
 <thead>
 <tr><th>Declaration</th><th>What the reader experiences</th></tr>
@@ -163,28 +165,30 @@ struct CheckoutPage: View {
 <tr><td><code>Cover</code></td><td>Present a modal with a slide or fade transition on UIKit. On macOS, covers use native sheets.</td></tr>
 <tr><td><code>Replace</code></td><td>Change the declaring scope’s selected content without adding a Back entry.</td></tr>
 </tbody></table></div>
-<p>A view that can be presented in several ways can read <code>routePresentation</code> to decide whether it needs a Done button. A common <code>presentationModifier:</code> on <code>WithRouter</code> can apply shared styling to routed destinations. The map can change the presentation style while the button keeps asking for Checkout.</p>
+<p>If I decide to change the way I present the checkout, I can do so in the map. The button will still call <code>router.present(Checkout(product: number))</code>. If the view itself needs to know how it was presented, say, to decide whether to display a Done button, it can read <code>routePresentation</code>. You can also provide a shared <code>presentationModifier:</code> on <code>WithRouter</code>.</p>
 </section>
 <section>
-<h2 id="branches"><span class="kicker">Part 7</span>Add Saved and Shop tabs</h2>
-<p>Each tab wants to remember its own stack. In the shop example, move the product declaration into a Shop branch and add a Saved branch beside it. <code>Branches</code> groups the alternatives. Each <code>Branch</code> uses a stable value such as an enum case. Connect the TabView’s selection through <code>.routing(branch: $tab)</code> and each branch’s stack content through <code>.routing(AppTab.shop)</code> or the corresponding Saved value.</p>
-<p>An ordinary request looks for the nearest eligible declaration. When nothing local matches, discovery can select a mapped branch even before its view has been built. An explicit <code>router.branch(AppTab.shop)</code> restricts the search to that target. It can’t invent a missing product ancestor to open checkout.</p>
-<p>Exclusive branches suit tabs. Switching normally removes a modal owned by the outgoing branch and retains its underlying push history. Concurrent branches let several paths participate together, useful for split columns. Branches share their enclosing modal lane, so they can’t each claim an independent sheet over the same container.</p>
+<h2 id="branches"><span class="kicker">Part 7</span>What about tabs?</h2>
+<p>Let’s add a <code>TabView</code> with two tabs, Shop and Saved, each with its own <code>NavigationStack</code>. In the map, we can use <code>Branches</code> and define a <code>Branch</code> per tab, identified by an enum case. Let’s move our product declaration into Shop for now.</p>
+<p>Use <code>.routing(branch: $tab)</code> to connect the selection, and <code>.routing(AppTab.shop)</code> and its Saved counterpart on the content of each stack.</p>
+<p>By default, Departure will look for the closest eligible declaration. If we’re in Saved and there’s no local declaration for <code>Product</code>, Departure can figure out it needs to select Shop, even if we haven’t opened that tab yet. You can also explicitly target it with <code>router.branch(AppTab.shop)</code>. We still can’t go straight to checkout without a product, though.</p>
+<p>For tabs I’d use exclusive branches. Switching tabs normally dismisses a sheet belonging to the previous tab, while keeping its stack intact. If you’re displaying multiple columns side by side, concurrent branches allow you to have more than one active at a time. They still share the enclosing modal presentation, so you can’t present an independent sheet per column over the same container.</p>
 </section>
 <section>
-<h2 id="actions"><span class="kicker">Part 8</span>When navigation is only a step</h2>
-<p>Suppose a link asks the app to redeem a voucher. Showing the voucher editor might be necessary, but opening the editor alone doesn’t fulfil the request. An <code>Action</code> can check its context, request a reroute and run again in the new setting. Dispatch it with <code>router.perform</code>. Departure retries a rerouted action once. A scope’s <code>ActionInterceptor</code> can wrap the invocation or consume it, for instance after a confirmation is declined.</p>
-<p>A route can also implement <code>resolveRoute()</code> to allow, drop or redirect a presentation. Make the chain finite and keep slow preparation outside the resolver. Local and global requests share resolution within an owner, and only the latest waiting attempt is retained while a resolver is suspended.</p>
-<p>When an equal route already sits in eligible ancestry, Departure can remove the intervening destinations to reveal it. That navigation doesn’t send a successful checkout result. An explicit unwind with a receipt carries a meaning that exposing the same screen by another path cannot supply.</p>
+<h2 id="actions"><span class="kicker">Part 8</span>Performing an action</h2>
+<p>A link to redeem a voucher is a slightly different use case. I may have to navigate somewhere in order to redeem it, but getting there is only part of what I’d like to do.</p>
+<p>You can define an <code>Action</code> and call <code>router.perform</code>. The action can check its context and ask to be rerouted. Departure will then try to perform it once more in the new context. An <code>ActionInterceptor</code> can also intercept the call in a given scope and, for example, stop it if the user declines a confirmation.</p>
+<p>For the presentation itself you can implement <code>resolveRoute()</code> to allow, drop or redirect a route. Make sure your redirects eventually stop, and avoid doing lengthy work there. While a resolver is suspended, only the latest waiting attempt is kept. This applies to both local and global requests on the same owner.</p>
+<p>Remember our <code>Equatable</code> conformance? If the same product is already in the eligible hierarchy, Departure can dismiss what’s on top of it to get back to it. That may land us on the very same product page as completing checkout would. It won’t give us a receipt.</p>
 </section>
 <section>
-<h2 id="priority"><span class="kicker">Part 9</span>A screen shared by every feature</h2>
-<p>Verification in the shop map is a global sheet. A live scope can request it over the foreground flow in the current window. It can remain in front when the selected tab changes. A local sheet declared inside Product would instead belong to that product’s flow.</p>
-<p>Global availability doesn’t provide an access policy. A covered caller can still issue commands. Decide which operations the app should accept while verification is pending. An explicit ancestor unwind or <code>resetToRoot()</code> can remove the global too.</p>
+<h2 id="priority"><span class="kicker">Part 9</span>Global routes</h2>
+<p>We’ve barely touched <code>Verify</code> so far. I can request it from any live scope and have it presented on top of whichever flow is visible in that window. It can even stay there if I switch tabs. That’s why I’ve declared it in <code>GlobalMap</code>.</p>
+<p>One thing to keep in mind is that presenting a global sheet doesn’t prevent the views underneath it from issuing requests. Which ones you’d like to allow while verifying an account is up to you. An explicit unwind of an ancestor or a call to <code>resetToRoot()</code> can dismiss the global presentation as well.</p>
 </section>
 <section>
-<h2 id="simulator"><span class="kicker">Part 10</span>Take away the native host</h2>
-<p>Start with the two sheets already open. Dismiss the host natively and use the original close action. Present verification again and try that same action a second time. Reset restores the example. Reset to root is the navigation command being modelled.</p>
+<h2 id="simulator"><span class="kicker">Part 10</span>Dismissing the sheet underneath</h2>
+<p>In the example below, we’re already checking out and have presented verification on top of it. Dismiss the underlying sheet natively and try the original close action. Present verification again and try using that same action one more time. “Reset” restarts the example, whereas “Reset to root” simulates the routing command.</p>
 <div class="widget" id="departure-model" role="group" aria-labelledby="departure-question">
   <div class="widget-title" id="departure-question">Model · Does the old close action still work?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
@@ -195,21 +199,21 @@ struct CheckoutPage: View {
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>When SwiftUI tears down the underlying presentation, Departure can move the existing global scope and its descendants to the surviving path. SwiftUI may recreate the view. If the code entry must survive a change of host, keep it in a model that outlives that view.</p>
-<p>An equal global already in foreground ancestry can be reused, removing descendants above it. Presenting the same value again after dismissal creates a fresh occurrence. A late callback from the previous occurrence can’t close its successor. Comparing the route values alone wouldn’t protect against that mistake.</p>
+<p>When SwiftUI dismisses the underlying sheet, Departure can move the existing global scope and its descendants to the surviving hierarchy. SwiftUI may recreate the view itself, so if you’d like to preserve a partially entered code, keep it in a model that outlives that view.</p>
+<p>Why didn’t the original close action work the second time? As long as an equal global route is still in the foreground hierarchy, we may reuse it and dismiss what’s above it. Once dismissed, presenting <code>Verify()</code> again gives us a new presentation, even though the routes compare equal. A callback from the first one shouldn’t dismiss the second one.</p>
 <details class="api"><summary>Three checks when a route seems to do nothing</summary><div class="api-body"><p>Is the requesting scope still live? A router from outside <code>WithRouter</code> or a removed scope can’t issue a useful command.</p><p>Is there an eligible declaration and a single destination builder? Check the active ancestry and branch, including the parent of any nested declaration.</p><p>Is the appropriate host in place? A push needs a stack. Returning from <code>present</code> tells you the routing decision has settled. SwiftUI may still be preparing to show the view.</p></div></details>
 </section>
 <section>
-<h2 id="verdict"><span class="kicker">Part 11</span>The second way into the shop</h2>
-<p>A single navigation link is a good fit when only one screen ever opens the next one. A persistent map asks for more up front. It becomes valuable when the same journey starts in different features, arrives from outside the app or needs to return a typed result through several screens.</p>
-<p>The notification handler now needs a product number and a live owner. The shop owns its stack. Checkout owns the receipt it sends back. Adding Saved to the app doesn’t require teaching the notification handler how to operate a tab bar.</p>
+<h2 id="verdict"><span class="kicker">Part 11</span>Handling the notification</h2>
+<p>So, how much does our notification handler need to know? In this example, it needs access to the root router and the ID of the product. That’s it. We’ve added a tab bar, moved the product into a branch and introduced a checkout flow without changing that call.</p>
+<p>Admittedly, that’s quite a bit of setup for a <code>NavigationLink</code>. I’d still use one to get from A to B. It’s when I have to get to B from C, D and a notification, and I may already be on B, that I find it worth defining the map.</p>
 </section>
 </article>
 </div>
 <footer>
-  <div class="foot-label">Source notes · Revised December 12, 2026</div>
+  <div class="foot-label">Source notes · Revised December 13, 2026</div>
   <p><a href="https://github.com/mtzaquia/departure/tree/v3.3.2">Departure</a> · Release 3.3.2. Reviewed the manifest, <a href="https://github.com/mtzaquia/departure/blob/v3.3.2/docs/global-routes.md">global routes guide</a>, <a href="https://github.com/mtzaquia/departure/tree/v3.3.2/Sources">source</a>, <a href="https://github.com/mtzaquia/departure/tree/v3.3.2/Tests">tests</a> and sample app. The scenario draws on the native dismissal, branch switching and captured unwind cases in <a href="https://github.com/mtzaquia/departure/blob/v3.3.2/Tests/DepartureTests/GlobalMapTests.swift">GlobalMapTests</a>. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="continuum.html">Sharing a reading list across screens with Continuum →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="continuum.html">Sharing data across features with Continuum →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>

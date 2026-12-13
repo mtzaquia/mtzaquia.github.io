@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>From design tokens to SwiftUI views with Gamma — mz</title>
-<meta name="description" content="Follow a story card from the designer’s theme file to a running app. Typed tokens keep the component’s vocabulary small while the same view adapts to dark mode, larger text and a different brand.">
+<title>Using design tokens in SwiftUI with Gamma — mz</title>
+<meta name="description" content="I’m all for reusing values in a design system. I’d still like to be able to increase the spacing between two views without inadvertently rounding the corners of a card.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="From design tokens to SwiftUI views with Gamma">
-<meta property="og:description" content="Follow a story card from the designer’s theme file to a running app. Typed tokens keep the component’s vocabulary small while the same view adapts to dark mode, larger text and a different brand.">
+<meta property="og:title" content="Using design tokens in SwiftUI with Gamma">
+<meta property="og:description" content="I’m all for reusing values in a design system. I’d still like to be able to increase the spacing between two views without inadvertently rounding the corners of a card.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 <style>#gamma-model .theme-card{border:2px solid var(--accent);border-radius:8px;margin-bottom:1rem} #gamma-model .theme-card span{display:block;background:var(--soft);padding:.6rem;font-weight:650}</style>
@@ -16,9 +16,9 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">🌅</span> &nbsp; <time datetime="2026-08-11">August 11, 2026</time> · 8 min read</div>
-    <h1>From design tokens to SwiftUI views with Gamma</h1>
-    <p class="sub">Follow a story card from the designer’s theme file to a running app. Typed tokens keep the component’s vocabulary small while the same view adapts to dark mode, larger text and a different brand.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">🌅</span> &nbsp; <time datetime="2026-08-11">August 11, 2026</time> · 9 min read</div>
+    <h1>Using design tokens in SwiftUI with Gamma</h1>
+    <p class="sub">I’m all for reusing values in a design system. I’d still like to be able to increase the spacing between two views without inadvertently rounding the corners of a card.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-gamma" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-gamma)"/><g stroke="#ffb08d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-63 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#ffe0ab"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(-45 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#ffb08d"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(-27 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#f59081"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(-9 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#ee7b99"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(9 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#d0b1ff"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(27 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#92bcff"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(45 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#80ebd7"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g><g transform="rotate(63 270 191)"><rect x="240" y="23" width="60" height="192" rx="9" fill="#122b36"/><rect x="248" y="32" width="44" height="55" rx="2" fill="#abe887"/><path d="M249 99 h40" /><path d="M249 108 h34" /><path d="M249 117 h28" /><path d="M249 126 h22" /><circle cx="270" cy="191" r="8" fill="#122b36"/></g></g></svg>
   <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/gamma/releases/tag/v2.1.2">Release 2.1.2</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+ · watchOS 26+</span><span class="pill">MIT License</span></div>
@@ -29,27 +29,28 @@
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#drift">The second card is where it starts</a></li>
-    <li><a href="#contract">What goes in the theme file?</a></li>
-    <li><a href="#aliases">Designing the component’s vocabulary</a></li>
-    <li><a href="#resolution">Who decides what “regular” means?</a></li>
-    <li><a href="#scopes">Give one shelf a tighter layout</a></li>
-    <li><a href="#overrides">What makes a change visible?</a></li>
-    <li><a href="#pressure">Beyond a bundled palette</a></li>
-    <li><a href="#verdict">The next change request</a></li>
+    <li><a href="#drift">It’s 16 either way</a></li>
+    <li><a href="#contract">Defining a theme</a></li>
+    <li><a href="#aliases">Using the generated aliases</a></li>
+    <li><a href="#resolution">Customising mode selection</a></li>
+    <li><a href="#scopes">Overriding part of a theme</a></li>
+    <li><a href="#overrides">A couple of details</a></li>
+    <li><a href="#pressure">Can I download a theme?</a></li>
+    <li><a href="#verdict">Back to our 16 points</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="drift"><span class="kicker">Part 1</span>The second card is where it starts</h2>
-<p class="lede">A designer hands you a story card. The title is seventeen points, the inset is sixteen and the corner radius happens to be sixteen too. You write the view and it looks exactly like the drawing.</p>
-<p>Then the tablet layout changes. The card needs more breathing room, the corners stay the same, and a second publication wants the same component in its own colours. A search for <code>16</code> finds both measurements. Neither number tells you which one should move.</p>
-<p>Gamma brings the design system’s names into Swift. A view can ask for medium spacing, a primary text colour and body typography. The theme supplies the values. The environment decides which versions of those values apply here. Let’s build the card all the way through.</p>
+<h2 id="drift"><span class="kicker">Part 1</span>It’s 16 either way</h2>
+<p class="lede">Moving all the hardcoded values out of a view and into a bunch of static properties is a fairly common way of getting started with a design system. For the most part, that works just fine.</p>
+<p>Say I have a card displaying the title of an article. Both the padding and the corner radius are 16 points, so I go ahead and use <code>.medium</code> for both. A couple of weeks later we decide to increase the spacing on the iPad. I now have rounder corners on the iPad as well. Great.</p>
+<p>I’d like to be able to specify what a given value is meant to be used for, have it adapt to the environment and, ideally, use the same names the designers are using. Let’s see how we can do that with Gamma.</p>
 </section>
 <section>
-<h2 id="contract"><span class="kicker">Part 2</span>What goes in the theme file?</h2>
-<p>A <strong>token</strong> is a named design decision. Its <strong>family</strong> tells us what it produces, such as a colour, a font or a measurement. A <strong>group</strong> narrows the meaning within that family. A <strong>mode</strong> provides one possible value. In <code>spacing/medium</code>, the group is <code>spacing</code> and the name is <code>medium</code>. Both compact and regular layouts can use that name.</p>
-<p>Here’s a complete, small <code>App.theme.json</code>. The defaults tell the root which font and text colour to install. The mode names are part of our example’s design language.</p>
+<h2 id="contract"><span class="kicker">Part 2</span>Defining a theme</h2>
+<p>In Gamma, you group <strong>tokens</strong> into families, such as colours, fonts and units. Within a family, you can further group them according to their purpose. For instance, <code>spacing/medium</code> is a unit called <code>medium</code>, belonging to the <code>spacing</code> group.</p>
+<p>A token can have a different value for each <strong>mode</strong>. We’ll use <code>compact</code> and <code>regular</code> for units. We can also define our own modes, as we’ll see shortly.</p>
+<p>Below is the entire <code>App.theme.json</code> we’ll need for this example. We’re also specifying the default font and text colour to be used when applying the theme.</p>
 <pre tabindex="0" role="region" aria-label="Theme JSON"><code class="json">{
   "id": "reader",
   "defaults": {
@@ -87,11 +88,11 @@
     }
   }
 }</code></pre>
-<p>Add the Gamma library to the app and include the JSON in the app target’s resources. Attach <code>GammaBuildPlugin</code> to the target’s build tool plug-ins. The plugin finds <code>*.theme.json</code> inputs and generates Swift declarations. Resource membership puts the actual data in the bundle. You need both pieces to follow this example.</p>
+<p>Add Gamma as a dependency, make sure the JSON file is included in your app’s resources and add <code>GammaBuildPlugin</code> to the target’s build tool plug-ins. The plug-in generates Swift code from your <code>*.theme.json</code> files. You still need to bundle the files themselves, as that’s where the actual values come from.</p>
 </section>
 <section>
-<h2 id="aliases"><span class="kicker">Part 3</span>Designing the component’s vocabulary</h2>
-<p>The generated <code>ThemeResource.app</code> comes from the filename. The alias <code>.spacingMedium</code> comes from the token key. Changing the number behind that key leaves the call site alone. Renaming the key changes the Swift API. If several bundled publications share a target, generation checks that their alias contracts agree.</p>
+<h2 id="aliases"><span class="kicker">Part 3</span>Using the generated aliases</h2>
+<p>Out of that file we get, amongst other things, a <code>ThemeResource.app</code> and an alias called <code>.spacingMedium</code>. The former comes from the name of the file, the latter from <code>spacing/medium</code>. You can change the underlying value without having to touch your Swift code. Renaming a token, on the other hand, changes the generated API. If you have multiple themes in the target, the generator checks that their aliases agree.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Gamma
 import SwiftUI
 struct StoryCard: View {
@@ -108,12 +109,13 @@ struct StoryCard: View {
             ))
     }
 }</code></pre>
-<p>Try to pass <code>.radiusCard</code> as the inset and the compiler has enough information to object, even on a phone where both values are sixteen. A more general layout utility can accept <code>Theme.Alias&lt;Theme.Units&gt;</code> and choose across groups. The component author gets to decide where that distinction matters.</p>
-<p><code>@ThemeReader</code> gives the view a proxy for the theme active at this point in the SwiftUI hierarchy. Keep the alias until you’re inside the view that should choose the value. Resolve the number in a parent and a child’s local theme can no longer influence it.</p>
+<p>Notice the type of <code>inset</code>. Try initialising a <code>StoryCard</code> with <code>.radiusCard</code> as its inset. It won’t compile, even though both tokens currently resolve to 16 in compact mode.</p>
+<p>Do I have to be that specific? Nope. If you’re building a more generic component and any unit will do, you can use <code>Theme.Alias&lt;Theme.Units&gt;</code>.</p>
+<p><code>@ThemeReader</code> gives you access to the theme at that point in the view hierarchy. This is also why I’m passing the alias along to the card. Had I resolved it in the parent and passed a number, overriding the theme further down the hierarchy wouldn’t make any difference to the inset.</p>
 </section>
 <section>
-<h2 id="resolution"><span class="kicker">Part 4</span>Who decides what “regular” means?</h2>
-<p>Gamma’s standard resolver expects <code>light</code> and <code>dark</code> for colours and <code>default</code> for fonts and units. Our publisher uses day and night, plus two sets of measurements. We also want a preference for a denser reading list. One resolver translates those decisions for every card.</p>
+<h2 id="resolution"><span class="kicker">Part 4</span>Customising mode selection</h2>
+<p>By default, Gamma looks for <code>light</code> and <code>dark</code> for colours, and <code>default</code> for fonts and units. We’ve gone with <code>day</code> and <code>night</code>, though, and we have two modes for units. While we’re at it, I’d like to give the user the option to have a more compact layout, regardless of the device they’re on.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 2"><code>struct ReadingModes: ThemeModeResolving {
     let dense: Bool
     var cacheIdentity: AnyHashable { dense }
@@ -136,12 +138,12 @@ struct Reader: View {
         .theme(.app, modeResolver: ReadingModes(dense: dense))
     }
 }</code></pre>
-<p>Use <code>Reader()</code> as the content of an app window. The bundled resource defaults to the main bundle. A Swift package that owns the processed JSON should supply its module bundle. If you have custom fonts, provide local file URLs at installation. The app can render with fallbacks while Gamma registers the faces.</p>
-<p>Colour selection gives SwiftUI a light and dark pair. Fonts can have a primary mode and an ordered cascade, useful when a publication needs different typefaces for different scripts. Dynamic Type scales the concrete typography separately. A bigger accessibility text size doesn’t require inventing another brand theme.</p>
+<p>You can now use <code>Reader()</code> as the content of your window. By default, the resource is loaded from the main bundle. If you’re keeping your theme in a Swift package, make sure to provide the corresponding module bundle. For custom fonts you can also provide local file URLs when installing the theme. Gamma can use fallback fonts while registering yours.</p>
+<p>For colours we provide both modes and let SwiftUI pick the appropriate one. For fonts we can specify a primary mode and a cascade of alternatives, which comes in handy when supporting multiple scripts. Dynamic Type scales the resulting typography independently.</p>
 </section>
 <section>
-<h2 id="scopes"><span class="kicker">Part 5</span>Give one shelf a tighter layout</h2>
-<p>Suppose the front page has a compact strip of related stories. The same card should read 8 or 12 points of spacing there. A local override can change just that token for the descendants of one container.</p>
+<h2 id="scopes"><span class="kicker">Part 5</span>Overriding part of a theme</h2>
+<p>At the bottom of the article I’d like to display a few related stories, using the very same card. I do want them a bit closer together, though. I can override <code>spacing/medium</code> for that particular view hierarchy.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 3"><code>@MainActor
 func relatedStories() throws -&gt; some View {
     let local = ThemeOverrides(tokens: [
@@ -154,7 +156,7 @@ func relatedStories() throws -&gt; some View {
         StoryCard(title: "A shorter route", inset: .spacingMedium)
     }
 }</code></pre>
-<p>Try the density preference at regular width, then switch to compact and change it again. Turn on the local override to see what the related shelf would do. The shaded rectangle represents the content. The gap around it is the resolved inset, shown at one CSS pixel per point.</p>
+<p>Try toggling the compact layout at regular width, then do it again at compact width. You can also enable the override we’ve just defined. The example uses one CSS pixel per point so you can see how much padding you end up with.</p>
 <div class="widget" id="gamma-model" role="group" aria-labelledby="gamma-question">
   <div class="widget-title" id="gamma-question">Model · When should the card change?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
@@ -165,30 +167,32 @@ func relatedStories() throws -&gt; some View {
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>On compact width the preference can change without moving the card a single point. Return to regular width and the difference becomes visible. The component has kept exactly the same input throughout.</p>
+<p>Did you notice that changing the preference at compact width had absolutely no effect? Have another look at <code>ReadingModes</code>. We only ever return <code>regular</code> if we have a regular width <strong>and</strong> the user hasn’t opted for a compact layout.</p>
 </section>
 <section>
-<h2 id="overrides"><span class="kicker">Part 6</span>What makes a change visible?</h2>
-<p>The override replaces the entire mode dictionary for one token. Supply both measurements, even if the designer only changed the tablet version. Sibling views outside the override continue to use the base theme.</p>
-<p>The preference in our resolver deserves a similar bit of care. Gamma prepares a table of mode choices covering appearance, layout direction and horizontal size class, including the unspecified size class. A stateless resolver can use its type as its identity. Our resolver also needs the value of <code>dense</code>, because the same environment can now produce a different answer. That’s the reason for <code>cacheIdentity</code> in the example.</p>
+<h2 id="overrides"><span class="kicker">Part 6</span>A couple of details</h2>
+<p>When overriding a token you’re replacing all of its modes. Even if you’re only interested in changing the regular spacing, make sure to provide the compact one as well. The other cards outside <code>WithThemeOverrides</code> are unaffected.</p>
+<p>You may also have noticed <code>cacheIdentity</code> in the resolver. Gamma caches the mode selection for combinations of appearance, layout direction and horizontal size class, including an unspecified size class. For a stateless resolver, its type is enough to identify it.</p>
+<p>In our case, two instances of the same type can give us different results for the same environment. That’s why I’ve included <code>dense</code> in the cache identity.</p>
 </section>
 <section>
-<h2 id="pressure"><span class="kicker">Part 7</span>Beyond a bundled palette</h2>
-<p>A publisher can download a new <code>RawTheme</code>. Each decode gets a fresh runtime identity even if the publisher keeps the same theme ID. The app owns fetching, storage and recovery. The binary already has a fixed set of Swift names. Check incoming themes against those names before rollout. A missing alias outside the defaults may first be noticed on the screen that reads it.</p>
-<p>The same system can extend to generated asset names and application-defined token families. For example, a gradient might need an ordered list of stops. A <code>ThemeExtension</code> lets the app define that payload and its rendering while sharing Gamma’s mode selection, generation and override rules.</p>
+<h2 id="pressure"><span class="kicker">Part 7</span>Can I download a theme?</h2>
+<p>Yes. You can decode a <code>RawTheme</code> yourself and take care of downloading, storing and falling back to a known theme if needed. Each decode gets a new runtime identity, even if you reuse the theme ID.</p>
+<p>Bear in mind that the aliases have already been compiled into your app. I’d validate the downloaded theme against those aliases before making it available. A missing token outside the defaults may otherwise go unnoticed until someone opens the one screen that uses it.</p>
+<p>You can also generate asset names or define your own token families. Say you’d like to support gradients. You can use a <code>ThemeExtension</code> to define the stops and how to render them, while still leveraging mode selection, code generation and overrides.</p>
 <details class="api"><summary>Choose how to ship the design system</summary><div class="api-body"><p>The build plugin keeps generated Swift in the build directory. Use <code>GammaGeneratePlugin</code> or <code>gamma-codegen</code> when the generated files need to live in the source tree. Compiling both sets for the same input duplicates declarations.</p><p>The <code>.theme</code> modifier expects a valid bundled resource. If a loading failure is recoverable, call <code>ThemeResource.app.load(from:)</code> yourself and choose the fallback.</p><p>For a remotely supplied font, the app still has to make the font file available. An override can select a face by name but cannot fetch it.</p></div></details>
 </section>
 <section>
-<h2 id="verdict"><span class="kicker">Part 8</span>The next change request</h2>
-<p>If your whole design system fits in a dozen Swift constants, a shared theme file and a generator can be more work than the design warrants. The trade becomes interesting when designers, several apps or several brands need a language they can change together.</p>
-<p>Now the tablet card needs more room again. Open the theme, change the regular value for <code>spacing/medium</code> and look at the related shelf. Its local treatment is still intentional. The corners haven’t moved.</p>
+<h2 id="verdict"><span class="kicker">Part 8</span>Back to our 16 points</h2>
+<p>Would I introduce a JSON file and a build plug-in to manage a handful of constants? Unlikely. Being able to share the same definitions across apps, support different brands or have a designer change a theme without having to go through each of the components is where this becomes interesting to me.</p>
+<p>As for the iPad, we can now change the regular value of <code>spacing/medium</code>. The related stories will keep their own spacing, and the corners will be just as round as we left them.</p>
 </section>
 </article>
 </div>
 <footer>
-  <div class="foot-label">Source notes · Revised December 12, 2026</div>
+  <div class="foot-label">Source notes · Revised December 13, 2026</div>
   <p><a href="https://github.com/mtzaquia/gamma/tree/v2.1.2">Gamma</a> · Release 2.1.2. Reviewed the manifest, <a href="https://github.com/mtzaquia/gamma/blob/v2.1.2/docs/modes.md">mode resolution guide</a>, <a href="https://github.com/mtzaquia/gamma/tree/v2.1.2/Sources">source</a>, <a href="https://github.com/mtzaquia/gamma/tree/v2.1.2/Tests">tests</a> and sample app. The density example uses illustrative values and follows the mode table and override tests. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="ensemble.html">How Ensemble lets a SwiftUI screen load in pieces →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="ensemble.html">Loading data in SwiftUI with Ensemble →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>

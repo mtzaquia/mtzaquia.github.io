@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>How Matching gets ten friends to the pitch on two free tiers — mz</title>
-<meta name="description" content="The group chat is great until somebody drops out. Here’s how we built a small football app around the person organising the game and kept it running on the free plans from Vercel and Supabase.">
+<title>Matching, or how to get 10 people to play football — mz</title>
+<meta name="description" content="How complicated can it be to put together a list of 10 people? Well, complicated enough for us to build a web app. We also wanted to keep it running on the free tiers of Vercel and Supabase.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="How Matching gets ten friends to the pitch on two free tiers">
-<meta property="og:description" content="The group chat is great until somebody drops out. Here’s how we built a small football app around the person organising the game and kept it running on the free plans from Vercel and Supabase.">
+<meta property="og:title" content="Matching, or how to get 10 people to play football">
+<meta property="og:description" content="How complicated can it be to put together a list of 10 people? Well, complicated enough for us to build a web app. We also wanted to keep it running on the free tiers of Vercel and Supabase.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 <style>
@@ -28,9 +28,9 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">⚽️</span> &nbsp; <time datetime="2026-07-18">July 18, 2026</time> · 10 min read</div>
-    <h1>How Matching gets ten friends to the pitch on two free tiers</h1>
-    <p class="sub">The group chat is great until somebody drops out. Here’s how we built a small football app around the person organising the game and kept it running on the free plans from Vercel and Supabase.</p>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">⚽️</span> &nbsp; <time datetime="2026-07-18">July 18, 2026</time> · 11 min read</div>
+    <h1>Matching, or how to get 10 people to play football</h1>
+    <p class="sub">How complicated can it be to put together a list of 10 people? Well, complicated enough for us to build a web app. We also wanted to keep it running on the free tiers of Vercel and Supabase.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-matching" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-matching)"/><g stroke="#abe887" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="100" y="30" width="340" height="192" rx="2" fill="#122b36"/><circle cx="270" cy="126" r="37" fill="#122b36"/><path d="M270 30V222 M100 68h58v116h-58 M440 68h-58v116h58" /><circle cx="134" cy="127" r="9" fill="#abe887"/><circle cx="190" cy="81" r="9" fill="#abe887"/><circle cx="190" cy="164" r="9" fill="#abe887"/><circle cx="232" cy="120" r="9" fill="#abe887"/><circle cx="280" cy="68" r="9" fill="#abe887"/><path d="M400 119l16 16m0-16l-16 16" stroke-width="4"/><path d="M342 73l16 16m0-16l-16 16" stroke-width="4"/><path d="M342 156l16 16m0-16l-16 16" stroke-width="4"/><path d="M300 124l16 16m0-16l-16 16" stroke-width="4"/><path d="M252 176l16 16m0-16l-16 16" stroke-width="4"/><circle cx="474" cy="90" r="8" fill="#122b36"/><circle cx="474" cy="126" r="8" fill="#122b36"/><circle cx="474" cy="162" r="8" fill="#122b36"/></g></svg>
   <div class="meta-row"><span class="pill">Source ed1b898</span><span class="pill">Next.js 15 · React 19</span><span class="pill">Postgres · Supabase</span><span class="pill">Measured December 12, 2026</span></div>
@@ -41,30 +41,30 @@
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">Who’s got the bibs?</a></li>
-    <li><a href="#product">One link for Thursday</a></li>
-    <li><a href="#mobile">On the way to the pitch</a></li>
-    <li><a href="#push">Who needs to hear about it?</a></li>
-    <li><a href="#usage">What people came back for</a></li>
-    <li><a href="#stack">What a tap costs</a></li>
-    <li><a href="#data">Spend the detail where it helps</a></li>
-    <li><a href="#fresh">Which numbers can wait?</a></li>
-    <li><a href="#lessons">Back in the chat</a></li>
+    <li><a href="#problem">Can I bring a friend?</a></li>
+    <li><a href="#product">Organising a match</a></li>
+    <li><a href="#mobile">It’s Thursday</a></li>
+    <li><a href="#push">Do I need a notification for that?</a></li>
+    <li><a href="#usage">How often does someone actually drop out?</a></li>
+    <li><a href="#stack">Keeping Matching free to run</a></li>
+    <li><a href="#data">How much information do we need?</a></li>
+    <li><a href="#fresh">Can we cache it?</a></li>
+    <li><a href="#lessons">So, can I bring my friend?</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>Who’s got the bibs?</h2>
-<p class="lede">The first nine players are easy. It’s the tenth one who gets you. Someone says they can bring a friend, a regular gives the message a thumbs-up, and now you have either nine, ten or eleven people for a pitch you’ve already paid for.</p>
-<p>So you scroll back up, copy the last list of names, add the friend, paste the list back into the chat and ask everyone to check it. Somebody replies to the old list.</p>
-<p>I like the group chat. It’s where we decide whether it’s too wet to play and where we argue about the teams afterwards. I wanted to give the organiser one link they could send on Monday that would still have the right names on Thursday.</p>
-<p>That link became Matching. Keeping it useful meant making it easy to open again and again. Keeping a hobby project on the free plans at Vercel and Supabase meant being quite particular about what happens every time someone does.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>Can I bring a friend?</h2>
+<p class="lede">Let’s assume we’re playing five-a-side on Thursday. We’ve booked the pitch and we have 9 people on the list. I ask if I can bring a friend, you say yes, and while I’m checking with him someone else adds their name to the list.</p>
+<p>By the time he gets back to me, we have 11 people. Or 10, depending on which of the last 2 messages you’ve copied the list from.</p>
+<p>I actually quite like the group chat for organising a football match. For one, I still need to ask you if I can bring my friend. Having to go through 50 messages to figure out whether I managed to get him on the list, though, is a bit much.</p>
+<p>The idea behind Matching is fairly simple. I’d like to share a link to a match in the group and have everyone use that same link to join, leave or check who’s playing. I’d also like to be able to afford all of you opening that link 15 times on Thursday to see if we’ve made it to 10.</p>
 </section>
 <section>
-<h2 id="product"><span class="kicker">Part 2</span>One link for Thursday</h2>
-<p>Imagine you’ve booked the usual pitch for eight. You set the time, venue, minimum number of players and capacity. Most weeks you share it with the same group. This week two regulars are away, so you allow people with the link to join and let players invite a friend.</p>
-<p>The minimum and the maximum answer different questions. Do we have enough people to go ahead? Do we have room for one more? The organiser can see when the minimum is reached and confirm the game. A player arriving after the last place goes can still put their name down if waiting is enabled.</p>
-<p>Try running Thursday’s game below. Sam takes the tenth place. Confirm the game, let Jo join the waitlist and see what the organiser can do when Sam has to leave.</p>
+<h2 id="product"><span class="kicker">Part 2</span>Organising a match</h2>
+<p>As an organiser, you create a match, specify when and where you’re playing, how many people you need and how many can join. If you play with the same people every week, you can create a group. You can also allow people with the link to join a given match, which comes in handy when, say, I’d like to bring a friend.</p>
+<p>Why have a minimum and a maximum number of players? I may be happy to go ahead with 8 people and still have room for 2 more. Once we reach the minimum, I can confirm the match. Once we’re full, you can still join the waitlist, assuming I’ve enabled it.</p>
+<p>Let’s play around with a match where we need all 10. Sam joins, we confirm the match and Jo joins the waitlist. Now Sam can’t make it.</p>
 <div class="widget" id="matching-model" role="group" aria-labelledby="matching-question">
   <div class="widget-title" id="matching-question">Model · Can we still play five-a-side?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
@@ -78,25 +78,26 @@
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>The moment I’d design around is the one just before Jo gets in. The booking is confirmed. There are nine people playing. Jo is still waiting. All three things are true, and each tells somebody what to do next.</p>
-<p>The organiser can check that Jo is still up for it before moving them into the line-up. A notice period can limit how late an enrolled player can leave on their own. Those two small controls leave room for the conversation that actually sorts things out.</p>
+<p>At this point we have a confirmed match, 9 people playing and someone on the waitlist. Shouldn’t we just add Jo automatically?</p>
+<p>Well, Jo may have made other plans in the meantime. I’d much rather check with Jo and move them into the line-up myself. As an organiser, I can also specify how much notice I need if you’d like to drop out on your own. Otherwise I may still be looking for a 10th player on my way to the pitch.</p>
 </section>
 <section>
-<h2 id="mobile"><span class="kicker">Part 3</span>On the way to the pitch</h2>
-<p id="phone">When the link opens on the tram, the questions have changed. Where exactly is this place? Did I pay? Which colour shirt am I supposed to bring?</p>
-<p>The match page has the venue, a calendar action and the line-up. The organiser can split the players into teams and make the split visible. If there’s a payment link, an enrolled player can open it, come back and confirm they’ve paid. That last tap is a report from the player. Matching doesn’t settle the payment or check a bank account.</p>
-<p>There’s a practical reason for keeping it on the web. The friend who’s filling in for one evening can follow the same link as everyone else. A regular can install Matching on their home screen. The installed app opens straight to the dashboard.</p>
-<p>In the week ending July 18, 2026, Vercel counted 176 visitors and 447 page views. <strong>92% of visitors were on mobile.</strong> A button at the bottom of the screen was worth getting right. The installed layout makes room for the phone’s home indicator underneath the tab bar. In a browser tab we cap that extra padding so the browser chrome and our own controls don’t take up half the pitch.</p>
+<h2 id="mobile"><span class="kicker">Part 3</span>It’s Thursday</h2>
+<p id="phone">When the link opens on my phone on Thursday, I’m probably looking for something else. Where exactly are we playing? Which colour shirt should I bring? Did I pay you already?</p>
+<p>From the match page I can check the venue, add the match to my calendar and see the teams, provided the organiser has put them together and made them visible. If there’s a payment link, I can use it and come back to mark my share as paid. That last bit is very much an honour system. Matching takes my word for it.</p>
+<p>One of the things I like about this being a web app is that my friend doesn’t need to install anything to play with us once. If he ends up joining us every Thursday, he can add Matching to his home screen and open it directly on the dashboard.</p>
+<p>In the week ending July 18, 2026, we had 176 visitors and 447 page views according to Vercel. <strong>92% of the visitors were on mobile.</strong></p>
+<p>A small example of something we ended up treating differently in both scenarios is the spacing below the tab bar. When installed, we need to account for the home indicator. In the browser, we cap that extra spacing as we already have the browser’s own controls taking up quite a bit of room.</p>
 </section>
 <section>
-<h2 id="push"><span class="kicker">Part 4</span>Who needs to hear about it?</h2>
-<p>Sam dropping out is a good reason to interrupt the organiser. It’s a poor reason to buzz nine other pockets. Changing kick-off from eight to seven is the opposite. Now every enrolled player needs to know.</p>
-<p>Matching uses web push for people who opt in. A new group game can go to the group’s subscribers. A time change goes to subscribed players in the line-up. When a player withdraws themselves, the organiser can get a heads-up with a link back to the match. Opening the alert takes them to the current list, even if somebody has already filled the vacancy.</p>
-<p>The same decision keeps delivery work small. The notification route asks Postgres for the match and the subscriptions for that audience together. It loads translations once for each language represented in the batch. Ten people sharing one language need ten deliveries if they each have one subscribed device, but only one set of translated messages.</p>
+<h2 id="push"><span class="kicker">Part 4</span>Do I need a notification for that?</h2>
+<p>If Sam can’t make it, I’d like to know so I can check with Jo. Do the other players need a notification as well? Probably not. Move the match an hour earlier, on the other hand, and I’d very much like all of them to know.</p>
+<p>We use web push for that. Assuming you’ve opted in, you can get notified when a new match is created in your group, when the time of a match you’ve joined changes or when a player withdraws from a match you’re organising. Tapping the notification takes you to the match as it stands at that point.</p>
+<p>There’s a small optimisation here as well. A single call to Postgres gives us both the match and the subscriptions for the people we want to notify. We then load the translations once per language. If all 10 of us have a single subscribed device and use the same language, we still have 10 notifications to send, but only one set of translations to load.</p>
 </section>
 <section>
-<h2 id="usage"><span class="kicker">Part 5</span>What people came back for</h2>
-<p>On December 12, 2026, we counted 120 ordinary matches created through the previous day. Of those, <strong>108 belonged to a group</strong> and <strong>85 allowed joining by link</strong>. Those sets overlap. The familiar group and the occasional substitute belong in the same game.</p>
+<h2 id="usage"><span class="kicker">Part 5</span>How often does someone actually drop out?</h2>
+<p>Looking at the data on December 12, 2026, we had 120 ordinary matches created up to and including December 11. <strong>108 belonged to a group</strong> and <strong>85 allowed people to join via a link</strong>. You can have both enabled for the same match.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Matching activity through December 11, 2026"><table>
 <thead>
 <tr><th>What we counted</th><th>What it means</th></tr>
@@ -106,19 +107,20 @@
 <tr><td>95 matches</td><td>Had at least one participation record marked as withdrawn when counted.</td></tr>
 <tr><td>37 matches</td><td>Had a payment link attached.</td></tr>
 </tbody></table></div>
-<p>That third row is the one I keep coming back to. There’s no way to tell from a final list how many messages it took to find a replacement. But a change of plans was common enough to deserve as much attention as the big Join button.</p>
+<p>Of the 120 matches, 95 had at least one player marked as having withdrawn. I can’t tell you how often someone left and joined again, or how many messages it took to find a replacement. I can tell you I’m quite happy we spent some time on what happens when someone leaves.</p>
 </section>
 <section>
-<h2 id="stack"><span class="kicker">Part 6</span>What a tap costs</h2>
-<p>We host the Next.js app on Vercel. Supabase runs Postgres and handles sign-in. These two free plans put pressure on different parts of a visit. A server render takes work on Vercel. Sending rows from Supabase uses data transfer. Moving a large query into a database function can reduce the number of calls while still sending exactly the same amount of data.</p>
-<p>The first version of the dashboard is a good example. It fetched the groups I belonged to, the groups I’d created, matches connected to those groups and the IDs of matches I’d joined. Sometimes it needed another trip for those matches. Then the server had to get rid of duplicates.</p>
+<h2 id="stack"><span class="kicker">Part 6</span>Keeping Matching free to run</h2>
+<p>Matching is built with Next.js and hosted on Vercel. We use Supabase for authentication and Postgres. We wanted to keep using the free tiers of both services, so there were a couple of things worth looking into. How much work do we do on Vercel every time you open a page? And how much data do we need to transfer from Supabase to do it?</p>
+<p>Take the dashboard, for instance. We’d fetch the groups I belonged to, the groups I’d created, the matches associated with those groups and the IDs of the matches I’d joined. Depending on the result, we’d have to fetch some of those matches as well. We’d then go through the whole thing and remove the duplicates.</p>
 <p>All I wanted to know was whether I was playing on Thursday.</p>
 </section>
 <section>
-<h2 id="data"><span class="kicker">Part 7</span>Spend the detail where it helps</h2>
-<p>Today the dashboard asks <code>get_upcoming_matches</code> for cards. Each has enough information to show the venue, kick-off, numbers and my own status. Postgres can count the players where the rows already live. There’s a separate check for whether I can create a match. Adding another card doesn’t mean fetching another squad.</p>
-<p>Tap Thursday and the calculation changes. This is precisely where I want all ten names. <code>get_match_details</code> brings back the organiser, venue and player lists together. The signed-in page and its metadata can share the same lookup within that render. Another player opening the link gets their own request.</p>
-<p>A shared link has a third audience. A signed-out visitor only needs a preview. <code>get_match_metadata</code> can answer with timing, status and a few flags. Building that little card doesn’t require shipping the line-up.</p>
+<h2 id="data"><span class="kicker">Part 7</span>How much information do we need?</h2>
+<p>On the dashboard I’d like to see when and where we’re playing, how many people have joined and whether I’m one of them. Do I need to fetch all the players for every upcoming match to count them? Postgres is fairly good at counting things.</p>
+<p>We ended up with 2 calls. <code>get_upcoming_matches</code> gives us what we need for the cards, including the counts, and we check separately if I’m allowed to create a match. Moving the original queries into a single database function would have saved us a few round trips, but we’d still have been transferring all that data.</p>
+<p>Once I open Thursday’s match, I do want to know who’s playing. <code>get_match_details</code> gives us the organiser, the venue and the player lists in one go. If we need the same data to generate the page’s metadata for a signed-in user, we can reuse the lookup within that request. The next person opening the link gets their own.</p>
+<p>And what about the preview of the link I’ve just shared? For a signed-out visitor we can use <code>get_match_metadata</code> to get the time, status and a few flags. No need to fetch the entire line-up for that either.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Postgres statement statistics for three Matching reads"><table>
 <thead>
 <tr><th>Read</th><th>Calls</th><th>Mean database time</th></tr>
@@ -127,28 +129,31 @@
 <tr><td>Match preview metadata</td><td>27,121</td><td>9.4 ms</td></tr>
 <tr><td>Upcoming matches</td><td>16,364</td><td>8.9 ms</td></tr>
 </tbody></table></div>
-<p>These are Postgres statement counts since the April 2025 reset, measured on December 12, 2026. They include repeat requests. The timings cover database execution alone. What surprised me was how often the little preview query ran. That’s more calls than the upcoming list got. A preview is easy to overlook when you’re busy measuring the page it links to.</p>
-<p>For a sense of scale, the Supabase dashboard reported <strong>33 MB of egress from June 25 through July 18, 2026</strong>. That’s a historical reading for the project. It can’t tell us how many bytes any one change saved, or what a busier month will cost.</p>
+<p>These are the statement statistics from Postgres as of December 12, 2026, going back to the statistics reset in April 2025. They include repeated calls and the timings only account for execution in the database.</p>
+<p>Have a look at how often we fetch the metadata. We’ve called that function more often than the one that gives us the list of upcoming matches!</p>
+<p>For reference, Supabase reported <strong>33 MB of egress between June 25 and July 18, 2026</strong> for the project. I don’t have a before and after measurement for each of the changes, so I can’t tell you how much of a difference each one made.</p>
 </section>
 <section>
-<h2 id="fresh"><span class="kicker">Part 8</span>Which numbers can wait?</h2>
-<p>A small “Did you know?” card sometimes shows how many games or players Matching has. It would be a little absurd to count every player in the app each time someone checked who was bringing the bibs.</p>
-<p>We choose the tip first. Only two of the six tips need statistics. For those, Postgres returns two rounded totals and Next.js can reuse the result with a 30-day revalidation interval. If the lookup fails, the page shows a different tip. Nobody’s game depends on that number.</p>
-<p>A tournament scoreboard is the other extreme. We added one-day tournaments, and for someone standing beside the pitch it’s entirely reasonable to keep the live view open. Once a minute that view checks whether the tab is visible and the event is in its scheduled window before asking for a refresh. A hidden tab skips the refresh.</p>
+<h2 id="fresh"><span class="kicker">Part 8</span>Can we cache it?</h2>
+<p>Well, it depends. We have a little “Did you know?” card that can tell you how many people have used Matching. I’m fairly confident nobody’s going to mind if that number is a bit off.</p>
+<p>As a matter of fact, only 2 of the 6 tips need any statistics at all. We pick a tip first and, if we need them, fetch 2 rounded totals from Postgres. We use a 30-day revalidation interval in Next.js. If we fail to get the numbers, we just show you another tip.</p>
+<p>We also support one-day tournaments. Now, imagine standing next to the pitch, looking at the scoreboard on your phone and having to wait 30 days to find out who you’re playing next.</p>
+<p>In this case we check once a minute whether the tab is visible and the tournament is within its scheduled time window. Only then do we request a refresh.</p>
 <details class="api"><summary>Where the free tiers still feel the pressure</summary><div class="api-body"><p>A visible live view can ask for as many as 60 route refreshes in an hour. When no end time is set, the refresh window runs for 24 hours from the start. The next thing I’d measure is how much of that response changes when one team scores.</p><p>The dashboard’s list and creation-permission reads still run in sequence. Running them together could cut waiting time while leaving the number of calls untouched.</p><p>The service worker handles push. It doesn’t keep a shared copy of signed-in pages. The long-lived cache is a good fit for a rounded site total and a bad fit for a player’s place on Thursday’s team.</p></div></details>
 </section>
 <section>
-<h2 id="lessons"><span class="kicker">Part 9</span>Back in the chat</h2>
-<p>The nicest version of Thursday evening is quite uneventful. Sam lets us know in time. Jo takes the spot. The person who paid for the pitch can see who’s marked their share as paid. Nobody has to post a fresh list.</p>
-<p>There’s still one question in the chat. Who’s got the bibs?</p>
-<p>I’m happy to leave that one there.</p>
+<h2 id="lessons"><span class="kicker">Part 9</span>So, can I bring my friend?</h2>
+<p>In the example above, no. Jo was already on the waitlist and took Sam’s place. Sorry, mate.</p>
+<p>But if Jo can’t make it either, I can send my friend the very same link we shared on Monday. He can check where we’re playing, join and pay his share. And the next time someone asks if they can bring a friend, we can both look at the same list.</p>
+<p>There’s still one thing we need to sort out in the group chat, though.</p>
+<p>Who’s bringing the bibs?</p>
 </section>
 </article>
 </div>
 <footer>
-  <div class="foot-label">Source notes · Revised December 12, 2026</div>
+  <div class="foot-label">Source notes · Revised December 13, 2026</div>
   <p><a href="https://www.matching-app.eu/">Matching</a> · Private source ed1b898, deployed November 23, 2026. Reviewed match screens, database functions, notification delivery and tournament tests. Supabase counts queried December 12 cover records created through December 11, 2026 UTC. Query timings span the April 16, 2025 statistics reset through December 12, 2026. July figures come from the original Vercel and Supabase dashboard review. Only aggregates were collected. The match and players in the example are fictional. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="bifrost.html">From a Swift value to an HTTP request with Bifrost →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="bifrost.html">Interacting with REST APIs in Swift with Bifrost →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>

@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Building a SwiftUI booking form with Firma — mz</title>
-<meta name="description" content="Start with a name and a Save button. Add guests, custom controls and validation, then follow the path that takes the keyboard to the first field needing attention.">
+<title>Building and validating SwiftUI forms with Firma — mz</title>
+<meta name="description" content="Let’s put together a booking form, validate it without ever displaying a view and, once we do display it, focus the first field with an error.">
 <meta name="author" content="Mauricio Tremea Zaquia">
-<meta property="og:title" content="Building a SwiftUI booking form with Firma">
-<meta property="og:description" content="Start with a name and a Save button. Add guests, custom controls and validation, then follow the path that takes the keyboard to the first field needing attention.">
+<meta property="og:title" content="Building and validating SwiftUI forms with Firma">
+<meta property="og:description" content="Let’s put together a booking form, validate it without ever displaying a view and, once we do display it, focus the first field with an error.">
 <meta property="og:type" content="article">
 <link rel="stylesheet" href="../assets/blog.css">
 </head>
@@ -17,8 +17,8 @@
 <header class="hero post">
   <div>
     <div class="eyebrow"><span class="plane" aria-hidden="true">🖋️</span> &nbsp; <time datetime="2026-07-21">July 21, 2026</time> · 9 min read</div>
-    <h1>Building a SwiftUI booking form with Firma</h1>
-    <p class="sub">Start with a name and a Save button. Add guests, custom controls and validation, then follow the path that takes the keyboard to the first field needing attention.</p>
+    <h1>Building and validating SwiftUI forms with Firma</h1>
+    <p class="sub">Let’s put together a booking form, validate it without ever displaying a view and, once we do display it, focus the first field with an error.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-firma" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-firma)"/><g stroke="#ffc775" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="68" y="44" width="156" height="44" rx="6" fill="#122b36"/><path d="M110 61h78m-78 10h52" stroke="#ffc775"/><path d="M83 66l7 -7 7 7 -7 7Z" fill="#ffc775"/><rect x="316" y="44" width="156" height="44" rx="6" fill="#ffc775"/><path d="M358 61h78m-78 10h52" stroke="#122b36"/><path d="M331 66l7 -7 7 7 -7 7Z" fill="#122b36"/><rect x="68" y="104" width="156" height="44" rx="6" fill="#ffc775"/><path d="M110 121h78m-78 10h52" stroke="#122b36"/><path d="M83 126l7 -7 7 7 -7 7Z" fill="#122b36"/><rect x="316" y="104" width="156" height="44" rx="6" fill="#122b36"/><path d="M358 121h78m-78 10h52" stroke="#ffc775"/><path d="M331 126l7 -7 7 7 -7 7Z" fill="#ffc775"/><rect x="68" y="164" width="156" height="44" rx="6" fill="#122b36"/><path d="M110 181h78m-78 10h52" stroke="#ffc775"/><path d="M83 186l7 -7 7 7 -7 7Z" fill="#ffc775"/><rect x="316" y="164" width="156" height="44" rx="6" fill="#122b36"/><path d="M358 181h78m-78 10h52" stroke="#ffc775"/><path d="M331 186l7 -7 7 7 -7 7Z" fill="#ffc775"/><path d="M224 126C272 126 268 66 316 66 M224 66C272 66 268 126 316 126 M224 186H316" /></g></svg>
   <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/firma/releases/tag/v2.0.3">Release 2.0.3</a></span><span class="pill">Swift tools 6.2</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
@@ -29,29 +29,30 @@
 <nav class="toc" aria-label="In this post">
   <div class="toc-t">In this post</div>
   <ol>
-    <li><a href="#problem">The form grows a second guest</a></li>
-    <li><a href="#model">Describe a booking before drawing it</a></li>
-    <li><a href="#macro">What a field knows</a></li>
-    <li><a href="#rendering">Give the builder a place in the view</a></li>
-    <li><a href="#controls">When the standard control doesn’t fit</a></li>
-    <li><a href="#validation">A validation pass has a beginning and an end</a></li>
-    <li><a href="#identity">Three orders, one path</a></li>
-    <li><a href="#focus">The first bad field is off screen</a></li>
-    <li><a href="#submission">After a valid submit</a></li>
-    <li><a href="#verdict">The point of sharing a path</a></li>
+    <li><a href="#problem">How many name fields do we have?</a></li>
+    <li><a href="#model">Defining a form model</a></li>
+    <li><a href="#macro">What does @FormModel do?</a></li>
+    <li><a href="#rendering">Building the form</a></li>
+    <li><a href="#controls">Do I have to use Firma’s controls?</a></li>
+    <li><a href="#validation">Validating without a view</a></li>
+    <li><a href="#identity">What if I move a guest?</a></li>
+    <li><a href="#focus">Focusing the first invalid field</a></li>
+    <li><a href="#submission">Submitting the booking</a></li>
+    <li><a href="#verdict">Reusing the guest form</a></li>
   </ol>
 </nav>
 <article>
 <section>
-<h2 id="problem"><span class="kicker">Part 1</span>The form grows a second guest</h2>
-<p class="lede">The first version of a ticket booking screen has a text field and a button. If the name is blank, show a message. If the name is present, save the ticket. An afternoon’s work, perhaps.</p>
-<p>Then one person can buy tickets for a whole table. A guest needs a name, a ticket count and a dietary preference. The buyer can add a guest halfway through filling in another, reorder the list and hit Save while the one missing name is three screens away.</p>
-<p>The hard part is keeping all the different descriptions of the form in agreement. The text field has a binding. The validator knows a property. The keyboard needs a target. The parent needs a count of problems in the guest section. With Firma, all of these refer to a field by the same typed path. You can choose how to lay out the form after you’ve decided what a valid booking means.</p>
+<h2 id="problem"><span class="kicker">Part 1</span>How many name fields do we have?</h2>
+<p class="lede">If all I need is a name, I’ll happily put together a <code>TextField</code> and a button, and disable the button if the name is empty.</p>
+<p>Now, let’s assume I’m booking a table for a few people. I should be able to add guests, specify how many tickets each of them needs and whether they’d like a vegetarian meal. I can also remove guests and change the order in which they’re displayed.</p>
+<p>At this point, knowing I have an error in <code>name</code> isn’t particularly helpful. Whose name? And how do I get to the corresponding text field?</p>
+<p>With Firma you can refer to the same field when editing a value, validating it, displaying its error and requesting focus. Let’s start with the validation, as we don’t actually need a view for that.</p>
 </section>
 <section>
-<h2 id="model"><span class="kicker">Part 2</span>Describe a booking before drawing it</h2>
-<p>A form model is an observable class that owns the editable values and supplies the rules for validating them. A booking has a collection of guests. A guest knows the requirements for an individual ticket. The booking decides whether the collection itself is acceptable.</p>
-<p>The example target uses MainActor default isolation (<code>-default-isolation MainActor</code>), including for generated fields. Firma re-exports the identified collection used here. Every guest gets a stable ID on creation.</p>
+<h2 id="model"><span class="kicker">Part 2</span>Defining a form model</h2>
+<p>I’ll have two models. A <code>Guest</code> knows what constitutes a valid name, and a <code>Booking</code> needs to have at least one guest. I’d also like to be able to reuse the guest form on its own.</p>
+<p>I’m using MainActor as the default isolation for this target (<code>-default-isolation MainActor</code>), including the generated fields. Firma re-exports the identified collection we’ll use to keep track of the guests.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Firma
 import Foundation
 import Observation
@@ -87,16 +88,16 @@ final class Booking {
         rules.validate(\.guests)
     }
 }</code></pre>
-<p>The last line is easy to miss. It asks each guest to participate in the parent’s validation pass. Without it, an empty table would fail validation but a table full of blank names could sail through. A view can show a section without making its fields compulsory.</p>
+<p>What would happen if I left out <code>rules.validate(\.guests)</code>? I’d still need to add at least one guest, but I could add as many unnamed guests as I wanted. Validating the collection and asking each of its elements to validate itself are two separate things.</p>
 </section>
 <section>
-<h2 id="macro"><span class="kicker">Part 3</span>What a field knows</h2>
-<p><code>@Observable</code> lets SwiftUI track the values. <code>@FormModel</code> provides the metadata Firma needs to refer to writable properties as fields. The constant guest ID stays out of the editable fields. So do static properties and getter-only computations.</p>
-<p>A reference like <code>\.name</code> looks local to the guest. The full path also records how the form got there, through the guests collection and one particular ID. You don’t have to give the first name field a special string to keep it apart from the second. The same guest editor could be embedded in two sections with different parent paths.</p>
+<h2 id="macro"><span class="kicker">Part 3</span>What does @FormModel do?</h2>
+<p>You’re probably familiar with <code>@Observable</code> already. It allows SwiftUI to track changes to the properties we use in our views. <code>@FormModel</code> provides the information Firma needs to refer to editable properties as fields. Our <code>id</code>, for instance, is a constant and won’t be included. The same applies to static and getter-only properties.</p>
+<p>As far as <code>Guest</code> is concerned, <code>\.name</code> is enough to identify the field. When editing a guest within a booking, Firma also knows that we got there via <code>\.guests</code> and the ID of a particular guest. We’ll use that to our advantage in a bit.</p>
 </section>
 <section>
-<h2 id="rendering"><span class="kicker">Part 4</span>Give the builder a place in the view</h2>
-<p><code>FirmaContent</code> connects a binding to the model with a builder. The builder supplies controls, validation, focus and access to errors. The surrounding SwiftUI hierarchy is yours. Here’s a complete screen that accepts a save action from its parent.</p>
+<h2 id="rendering"><span class="kicker">Part 4</span>Building the form</h2>
+<p><code>FirmaContent</code> takes a binding to the model you’d like to edit and gives you a <code>FirmaBuilder</code>. You can use it to create controls, access errors, validate the form and manage focus. How you put the view together is entirely up to you.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 2"><code>struct BookingScreen: View {
     @State private var booking = Booking()
     let save: (Booking) -&gt; Void
@@ -129,12 +130,13 @@ struct GuestFields: View {
         row.toggle(for: \.vegetarian, label: "Vegetarian")
     }
 }</code></pre>
-<p>Run it with <code>BookingScreen { print($0.guests.count) }</code>. Try saving before adding a guest. There’s no name field yet, so the collection error has its own place beside the Add button. Add a guest and save again. Now the error belongs to a specific text field.</p>
-<p>The scope is optional because the guest can disappear between the view capturing an ID and asking for the binding. Passing the builder into <code>GuestFields</code> keeps the child attached to the original form. Starting another <code>FirmaContent</code> there would give the child its own coordination job.</p>
+<p>Try running <code>BookingScreen { print($0.guests.count) }</code> and tap Save. The error appears next to the button to add a guest. Add one, leave the name blank and tap Save again. Same button, completely different error and, this time around, we have a text field to focus.</p>
+<p>The scope is optional because the guest may have been removed by the time we ask for it. Notice I’m passing a <code>FirmaBuilder&lt;Guest&gt;</code> along to <code>GuestFields</code>. If I were to initialise another <code>FirmaContent</code> there, I’d end up with a separate form for each guest.</p>
 </section>
 <section>
-<h2 id="controls"><span class="kicker">Part 5</span>When the standard control doesn’t fit</h2>
-<p>Changing <code>Form</code> to a scroll view with a lazy stack leaves those rules intact. <code>.firmaStyle</code> can change the appearance of the convenience controls for one subtree. When the ticket designer wants a completely different name editor, drop down another level.</p>
+<h2 id="controls"><span class="kicker">Part 5</span>Do I have to use Firma’s controls?</h2>
+<p>You don’t. As a matter of fact, you don’t have to use a SwiftUI <code>Form</code> either. You can replace it with a <code>ScrollView</code> and a <code>LazyVStack</code> if you’d like.</p>
+<p>If all you need is to customise the appearance of the built-in controls, have a look at <code>.firmaStyle</code>. Let’s say I’d like to display a preview of the name as it’ll be printed on the ticket, though.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 3"><code>struct PrintedName: View {
     let row: FirmaBuilder&lt;Guest&gt;
     var body: some View {
@@ -149,11 +151,11 @@ struct GuestFields: View {
         }
     }
 }</code></pre>
-<p>Use that in place of the first text field. The preview can have its own typography while the control still participates in the common focus order. Reserve <code>focusable: true</code> for content with a single focus destination. When a native control only needs a binding, <code>row.binding(for: \.vegetarian)</code> is enough.</p>
+<p>You can now replace <code>row.textField(...)</code> with <code>PrintedName(row: row)</code>. We still have a single focusable field, hence <code>focusable: true</code>. If you just need a binding to use with a native control, you can get one by calling <code>row.binding(for: \.vegetarian)</code>, for instance.</p>
 </section>
 <section>
-<h2 id="validation"><span class="kicker">Part 6</span>A validation pass has a beginning and an end</h2>
-<p>You can check the booking without mounting a single control. Try keeping a reference to the first result while you correct the error.</p>
+<h2 id="validation"><span class="kicker">Part 6</span>Validating without a view</h2>
+<p>Remember I mentioned we didn’t need a view to validate the booking? This is particularly useful when writing tests.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 4"><code>func checkBooking() {
     let booking = Booking()
     let guest = Guest()
@@ -163,12 +165,12 @@ struct GuestFields: View {
     let after = booking.validate()
     print(before.isValid, after.isValid)
 }</code></pre>
-<p>The two answers are false and true. Each pass starts fresh. A field gets at most one error per pass and a later error for the same path replaces the earlier one. The result you already captured stays unchanged. This makes it possible to test cross-field rules independently of how the screen presents them.</p>
-<p>The same pattern works for a single nested address or an optional billing contact. Scope into the child to render it and request its validation in the parent’s rules. An absent optional has no child errors. If the contact is mandatory, report its absence on the parent field itself.</p>
+<p>This will print <code>false true</code>. Fixing Sam’s name and validating again doesn’t change the result of the previous validation. Each pass starts from scratch and you’ll get at most one error per field. If you add another error for the same path, the latter takes precedence.</p>
+<p>You can use the same approach with a nested model, say, an optional billing address. Ask it to validate itself if present. If you’re expecting an address and there isn’t one, make sure to add an error to the address field on the parent. There’s no child to validate in that case.</p>
 </section>
 <section>
-<h2 id="identity"><span class="kicker">Part 7</span>Three orders, one path</h2>
-<p id="dynamic-lists">Swap the rows. Fill B’s name and pause before validating. The model uses short letters for the guest IDs and starts just after the first failed pass.</p>
+<h2 id="identity"><span class="kicker">Part 7</span>What if I move a guest?</h2>
+<p id="dynamic-lists">Swap the rows. Now fill in B’s name and, before validating again, have a look at where the error is. I’m using A and B as IDs to make things a bit easier to follow.</p>
 <div class="widget" id="firma-model" role="group" aria-labelledby="firma-question">
   <div class="widget-title" id="firma-question">Model · Which guest owns the error?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
@@ -179,7 +181,7 @@ struct GuestFields: View {
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>Even with Sam in the text field the error can still be visible. Editing a binding doesn’t rerun the model’s rules. A new validation pass clears old errors and evaluates the current values. A previously captured <code>ValidationResult</code> remains a snapshot of what happened earlier.</p>
+<p>Even with Sam in the text field, we still have an error. Updating a binding doesn’t trigger validation. Go ahead and validate again. The error should be gone, and the result of the first validation should still be invalid.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Three orders in a dynamic form"><table>
 <thead>
 <tr><th>Operation</th><th>Order that matters</th></tr>
@@ -188,30 +190,30 @@ struct GuestFields: View {
 <tr><td>Move to the next field on iOS</td><td>The retained declaration order of focusable controls in the view tree.</td></tr>
 <tr><td>Find the first error from a saved pass</td><td>The result’s <code>errorPaths</code>, in the order the errors were produced.</td></tr>
 </tbody></table></div>
-<p>A path retains the actual hashable ID. Two unequal IDs with the same hash still identify different guests. The text <code>guests[B].name</code> is a useful diagnostic. Parsing that string to recover a row would throw away the type information Firma kept for you.</p>
+<p><code>guests[B].name</code> is a convenient way of displaying the path. Internally, Firma keeps the actual ID, so even two different IDs with the same hash will refer to different guests. You don’t need to parse that string or keep track of row indices.</p>
 </section>
 <section>
-<h2 id="focus"><span class="kicker">Part 8</span>The first bad field is off screen</h2>
-<p>Replace the form with a lazy stack and add fifty guests. A failed submit can now point at a name with no mounted text field. Scrolling, waiting for the destination to mount and assigning focus are distinct operations. A successful return from <code>form.focus(on:)</code> means the request was accepted. The field can still disappear on the way there.</p>
-<p>A submit control starts a fresh pass. If it fails, Firma looks for a focusable candidate in validation order. A section-wide error such as “Add a guest” can have no text field at all. Give it a visible place to live even if the form usually scrolls to the offending field.</p>
+<h2 id="focus"><span class="kicker">Part 8</span>Focusing the first invalid field</h2>
+<p>There’s a small complication with that <code>LazyVStack</code> I suggested earlier. Add 50 guests and chances are the text field we want to focus doesn’t even exist yet. We need to scroll to it, wait for it to appear and then request focus. A successful call to <code>form.focus(on:)</code> means the request was accepted. The guest could still be removed in the meantime.</p>
+<p>A submit control starts a fresh validation pass and, if it fails, looks for a focusable field in validation order. Remember our very first attempt to save the booking? No amount of scrolling will get you to a name field if you haven’t added a guest yet. Make sure to account for errors on the collection itself.</p>
 <details class="api"><summary>Which error should a section display?</summary><div class="api-body"><p><code>form.error(for: \.guests)</code> asks for the collection’s own error. <code>form.errors(for: \.guests)</code> includes errors on descendant fields as well.</p><p><code>form.validate()</code> and <code>booking.validate()</code> start a pass. The context-taking method supplies the rules for that pass.</p><p><code>submitButton</code> and <code>asyncSubmitButton</code> run their success action only after validation succeeds. A custom button must arrange its own validation.</p></div></details>
 </section>
 <section>
-<h2 id="submission"><span class="kicker">Part 9</span>After a valid submit</h2>
-<p>Use <code>asyncSubmitButton</code> when saving involves a request. The button guards against repeated taps while its main-actor task is active and cancels that task when the button disappears. The action needs to cooperate with cancellation. The app still decides what a rejected booking looks like and when to offer another attempt.</p>
-<p>The boundary matters when two people try to buy the last seat. The name can be valid, the form can submit and the server can still refuse the reservation. Give the buyer an explanation and keep the names they took the trouble to enter.</p>
+<h2 id="submission"><span class="kicker">Part 9</span>Submitting the booking</h2>
+<p>Our example uses <code>submitButton</code>. If you’re making an asynchronous request, you can use <code>asyncSubmitButton</code> instead. It prevents repeated taps while its main-actor task is running and cancels that task when the button disappears. Your implementation still needs to cooperate with cancellation.</p>
+<p>A perfectly valid booking can still fail. Someone else may have booked the last table while I was typing. I’d like to know that and, preferably, be given the option to choose another time without typing everyone’s names again.</p>
 </section>
 <section>
-<h2 id="verdict"><span class="kicker">Part 10</span>The point of sharing a path</h2>
-<p>A single field and a local error might stay that way forever. Firma begins to pay off when a field has to be understood by more than the view that edits it. The model describes a valid booking, the builder gives every field a place in the hierarchy and the result tells you what happened on a particular attempt.</p>
-<p>Jules can move to the bottom of the table. Sam can correct the spelling on the ticket. The designer can replace a row with a card. None of those changes should require rewriting the rule for an empty name.</p>
+<h2 id="verdict"><span class="kicker">Part 10</span>Reusing the guest form</h2>
+<p>Say we now allow a guest to edit their own details. We already have a <code>Guest</code> that can be validated on its own, and <code>GuestFields</code> takes a <code>FirmaBuilder&lt;Guest&gt;</code>. All we need to do is provide a <code>FirmaContent</code> editing that particular guest and pass its builder along.</p>
+<p>That’s the bit I like about scoping the builder. As far as the guest form is concerned, it could be the entire form or the 43rd entry in a list.</p>
 </section>
 </article>
 </div>
 <footer>
-  <div class="foot-label">Source notes · Revised December 12, 2026</div>
+  <div class="foot-label">Source notes · Revised December 13, 2026</div>
   <p><a href="https://github.com/mtzaquia/firma/tree/v2.0.3">Firma</a> · Release 2.0.3. Reviewed the manifest, <a href="https://github.com/mtzaquia/firma/blob/v2.0.3/docs/validation.md">validation guide</a>, <a href="https://github.com/mtzaquia/firma/tree/v2.0.3/Sources">source</a>, <a href="https://github.com/mtzaquia/firma/tree/v2.0.3/Tests">tests</a> and sample app. The model follows the identified-list ordering, snapshot and focus tests. Paths are displayed in diagnostic form. The interactive example is a simplified model that runs entirely in this page.</p>
-  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="matching.html">How Matching gets ten friends to the pitch on two free tiers →</a></nav>
+  <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="matching.html">Matching, or how to get 10 people to play football →</a></nav>
 </footer>
 </main>
 <script src="../assets/site.js"></script>
