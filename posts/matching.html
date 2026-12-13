@@ -28,12 +28,12 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">⚽️</span> &nbsp; <time datetime="2026-07-18">July 18, 2026</time> · 11 min read</div>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">⚽️</span> &nbsp; <time datetime="2026-07-18">July 18, 2026</time> · 12 min read</div>
     <h1>Matching, or how to get 10 people to play football</h1>
     <p class="sub">How complicated can it be to put together a list of 10 people? Well, complicated enough for us to build a web app. We also wanted to keep it running on the free tiers of Vercel and Supabase.</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-matching" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-matching)"/><g stroke="#abe887" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="100" y="30" width="340" height="192" rx="2" fill="#122b36"/><circle cx="270" cy="126" r="37" fill="#122b36"/><path d="M270 30V222 M100 68h58v116h-58 M440 68h-58v116h58" /><circle cx="134" cy="127" r="9" fill="#abe887"/><circle cx="190" cy="81" r="9" fill="#abe887"/><circle cx="190" cy="164" r="9" fill="#abe887"/><circle cx="232" cy="120" r="9" fill="#abe887"/><circle cx="280" cy="68" r="9" fill="#abe887"/><path d="M400 119l16 16m0-16l-16 16" stroke-width="4"/><path d="M342 73l16 16m0-16l-16 16" stroke-width="4"/><path d="M342 156l16 16m0-16l-16 16" stroke-width="4"/><path d="M300 124l16 16m0-16l-16 16" stroke-width="4"/><path d="M252 176l16 16m0-16l-16 16" stroke-width="4"/><circle cx="474" cy="90" r="8" fill="#122b36"/><circle cx="474" cy="126" r="8" fill="#122b36"/><circle cx="474" cy="162" r="8" fill="#122b36"/></g></svg>
-  <div class="meta-row"><span class="pill">Source ed1b898</span><span class="pill">Next.js 15 · React 19</span><span class="pill">Postgres · Supabase</span><span class="pill">Measured December 12, 2026</span></div>
+  <div class="meta-row"><span class="pill">Source a7212a1</span><span class="pill">Next.js 15 · React 19</span><span class="pill">Postgres · Supabase</span><span class="pill">Measured December 12, 2026</span></div>
 </header>
 
 <main class="article">
@@ -118,7 +118,9 @@
 <section>
 <h2 id="data"><span class="kicker">Part 7</span>How much information do we need?</h2>
 <p>On the dashboard I’d like to see when and where we’re playing, how many people have joined and whether I’m one of them. Do I need to fetch all the players for every upcoming match to count them? Postgres is fairly good at counting things.</p>
-<p>We ended up with 2 calls. <code>get_upcoming_matches</code> gives us what we need for the cards, including the counts, and we check separately if I’m allowed to create a match. Moving the original queries into a single database function would have saved us a few round trips, but we’d still have been transferring all that data.</p>
+<p>We ended up with 2 calls. <code>get_upcoming_matches</code> gives us what we need for the cards, including the counts, and <code>can_create_matches</code> tells us whether to show the option to create a match.</p>
+<p>We were still waiting for the list of matches to come back before checking if I could create one. Why would I need to know who’s playing on Thursday to figure out if I can organise a match on Friday?</p>
+<p>We now make both calls in parallel with <code>Promise.all</code>. It’s still the same 2 calls, with the same amount of data going back and forth. We just don’t have to wait for one to finish to start the other.</p>
 <p>Once I open Thursday’s match, I do want to know who’s playing. <code>get_match_details</code> gives us the organiser, the venue and the player lists in one go. If we need the same data to generate the page’s metadata for a signed-in user, we can reuse the lookup within that request. The next person opening the link gets their own.</p>
 <p>And what about the preview of the link I’ve just shared? For a signed-out visitor we can use <code>get_match_metadata</code> to get the time, status and a few flags. No need to fetch the entire line-up for that either.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Postgres statement statistics for three Matching reads"><table>
@@ -138,8 +140,16 @@
 <p>Well, it depends. We have a little “Did you know?” card that can tell you how many people have used Matching. I’m fairly confident nobody’s going to mind if that number is a bit off.</p>
 <p>As a matter of fact, only 2 of the 6 tips need any statistics at all. We pick a tip first and, if we need them, fetch 2 rounded totals from Postgres. We use a 30-day revalidation interval in Next.js. If we fail to get the numbers, we just show you another tip.</p>
 <p>We also support one-day tournaments. Now, imagine standing next to the pitch, looking at the scoreboard on your phone and having to wait 30 days to find out who you’re playing next.</p>
-<p>In this case we check once a minute whether the tab is visible and the tournament is within its scheduled time window. Only then do we request a refresh.</p>
-<details class="api"><summary>Where the free tiers still feel the pressure</summary><div class="api-body"><p>A visible live view can ask for as many as 60 route refreshes in an hour. When no end time is set, the refresh window runs for 24 hours from the start. The next thing I’d measure is how much of that response changes when one team scores.</p><p>The dashboard’s list and creation-permission reads still run in sequence. Running them together could cut waiting time while leaving the number of calls untouched.</p><p>The service worker handles push. It doesn’t keep a shared copy of signed-in pages. The long-lived cache is a good fit for a rounded site total and a bad fit for a player’s place on Thursday’s team.</p></div></details>
+<p>We used to refresh the fixtures and results once a minute, as long as you had the page open and visible during the tournament. If you hadn’t specified an end time, we’d keep doing so for up to 24 hours from the start. In other words, a tournament starting at 2 in the afternoon could still be refreshing at lunchtime the following day. So much for a one-day tournament.</p>
+<p>We now check every 2 minutes and only refresh a visible tab while the tournament is published and within its scheduled hours. If you haven’t specified an end time, we stop at midnight in the tournament’s time zone.</p>
+<p>That still leaves us with a fairly interesting question. Say I’ve just scored a goal. How much information do we need to send you to change a 0 to a 1?</p>
+<p>As it turns out, we were passing the entire tournament along to the schedule component. You do need the score, and I’d like to keep highlighting your team. Do we also need the list of organisers, the full roster and a breakdown of who scored each goal to tell you where you’re playing next?</p>
+<p>We now leave all three out of the data we send to the schedule. We also reuse that component to assign teams to groups. In that case we don’t even display the fixtures, so we leave them out altogether.</p>
+<details class="api"><summary>So, how much did we save?</summary><div class="api-body">
+<p>Leave the fixtures page visible for an hour during a published tournament and the timer can request 30 refreshes instead of 60. You may have to wait an extra minute to find out I scored. I can live with that.</p>
+<p>We still refresh the page’s data even if nobody scored. And we still fetch the tournament details on the server. Trimming what we pass to the schedule saves us sending that extra data from Vercel to your browser. Each refresh still gets the same response from Supabase for a given set of results, but we ask for it less often.</p>
+<p>The Postgres timings and the 33 MB of egress above predate these changes. I’d need to measure both sides before I could tell you how much we’ve saved on either free tier.</p>
+</div></details>
 </section>
 <section>
 <h2 id="lessons"><span class="kicker">Part 9</span>So, can I bring my friend?</h2>
@@ -152,7 +162,7 @@
 </div>
 <footer>
   <div class="foot-label">Source notes · Revised December 13, 2026</div>
-  <p><a href="https://www.matching-app.eu/">Matching</a> · Private source ed1b898, deployed November 23, 2026. Reviewed match screens, database functions, notification delivery and tournament tests. Supabase counts queried December 12 cover records created through December 11, 2026 UTC. Query timings span the April 16, 2025 statistics reset through December 12, 2026. July figures come from the original Vercel and Supabase dashboard review. Only aggregates were collected. The match and players in the example are fictional. The interactive example is a simplified model that runs entirely in this page.</p>
+  <p><a href="https://www.matching-app.eu/">Matching</a> · Private source a7212a1, deployed December 13, 2026. Checked the dashboard reads, tournament schedule and refresh behaviour against the previous version, ed1b898. The hourly refresh counts assume a continuously visible page and a timer running on schedule. Supabase counts queried December 12 cover records created through December 11, 2026 UTC. Query timings span the April 16, 2025 statistics reset through December 12, 2026. July figures come from the original Vercel and Supabase dashboard review. Only aggregates were collected. The match and players in the example are fictional. The interactive example is a simplified model that runs entirely in this page.</p>
   <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="bifrost.html">Interacting with REST APIs in Swift with Bifrost →</a></nav>
 </footer>
 </main>
