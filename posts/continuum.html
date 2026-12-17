@@ -22,12 +22,12 @@
 <nav class="site-nav" aria-label="Site"><a class="brand" href="../index.html"><span class="dot">◆</span> mz — engineering notes</a><span class="nav-links"><a href="../index.html">← All posts</a></span></nav>
 <header class="hero post">
   <div>
-    <div class="eyebrow"><span class="plane" aria-hidden="true">🎞️</span> &nbsp; <time datetime="2026-12-12">December 12, 2026</time> · 13 min read</div>
+    <div class="eyebrow"><span class="plane" aria-hidden="true">🎞️</span> &nbsp; <time datetime="2026-12-12">December 12, 2026</time> · 15 min read</div>
     <h1>Sharing data across features with Continuum</h1>
     <p class="sub">If I’ve already loaded a list of posts, why should I have to load it again to display one of them? And if I edit that post, how do I let the list know?</p>
   </div>
   <svg class="art" viewBox="0 0 540 252" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid-continuum" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#46606b"/></pattern></defs><rect width="540" height="252" fill="#122b36"/><rect width="540" height="252" fill="url(#grid-continuum)"/><g stroke="#80ebd7" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M138 165 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 165 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 217v14" /><path d="M138 133 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 133 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 185v14" /><path d="M138 101 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 101 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 153v14" /><path d="M138 69 l132 -52 132 52 -132 52Z" fill="#122b36"/><path d="M138 69 v14 l132 52 132 -52 v-14 l-132 52Z" fill="#122b36"/><path d="M270 121v14" /><path d="M199 68l68 -27 17 7 -68 27Z" fill="#80ebd7"/><path d="M227 79l68 -27 17 7 -68 27Z" fill="#80ebd7"/><path d="M255 90l68 -27 17 7 -68 27Z" fill="#80ebd7"/><path d="M60 165H115 M422 69H480 M458 47l22 22-22 22" /><circle cx="59" cy="165" r="6" fill="#80ebd7"/></g></svg>
-  <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/continuum/releases/tag/v3.0.0-beta.3">Release 3.0.0-beta.3</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
+  <div class="meta-row"><span class="pill"><a href="https://github.com/mtzaquia/continuum/releases/tag/v3.0.0-beta.6">Release 3.0.0-beta.6</a></span><span class="pill">Swift tools 6.3</span><span class="pill">iOS 17+ · macOS 14+</span><span class="pill">MIT License</span></div>
 </header>
 
 <main class="article">
@@ -57,7 +57,7 @@
 <h2 id="model"><span class="kicker">Part 2</span>Defining a bucket</h2>
 <p>A bucket can hold pretty much anything, from an optional value to an entire collection. As we’ll want to access individual posts by ID, let’s use an <code>IdentifiedArray</code>. I’ll refer to the current value of the collection as a snapshot.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 1"><code>import Continuum
-struct Post: Identifiable, Sendable {
+nonisolated struct Post: Identifiable, Sendable {
     let id: Int
     var title: String
 }
@@ -65,31 +65,32 @@ typealias Posts = IdentifiedArrayOf&lt;Post&gt;
 @MainActor
 func readingList(
     fetch: @escaping @Sendable () async throws -&gt; Posts
-) -&gt; Bucket&lt;Posts, Never, RemoteKind.Snapshot&gt; {
+) -&gt; Bucket&lt;Posts, Never, LoadingKind.Remote&gt; {
     Bucket(Posts.self, remote: .snapshot { try await fetch() })
 }</code></pre>
-<p>There are three generic parameters here. The first one is the type of the value, the second one defines which mutations are supported (<code>Never</code>, for now), and the last one determines what you can do with the remote source. Swift can usually infer all of them.</p>
+<p>There are three generic parameters here. The first one is the type of the value, the second one defines which mutations are supported (<code>Never</code>, for now), and the last one determines how the bucket can load data. A local list and a remote feed, for instance, support different requests. Swift can usually infer all of them.</p>
 <p>I’m using functions so we can play around with a few different configurations. In your app, make sure to call the one you need <strong>once</strong> and hold on to the resulting bucket. Otherwise, well, we’re back to having a list per feature.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 2"><code>@MainActor
-func readList() async throws {
+func readList() async {
     let saved = readingList {
         [Post(id: 7, title: "The long way home")]
     }
-    try await saved.load()
-    let posts = try saved.value.get()
-    print(posts.count)
-    print(try saved[7].get().title)
+    await saved.load()
+    if case .available(let posts) = saved.value { print(posts.count) }
+    if case .available(let post) = saved[7] { print(post.title) }
+    if let error = saved.error { print(error) }
 }</code></pre>
-<p>Notice that <code>saved[7]</code> gives us access to the post with ID 7, even though we have a single post in the collection. Make sure to use the same unique identifier across sources. If the same entry can appear more than once, as is the case with a song in a playlist, you may be better off using an <code>Array</code>.</p>
+<p>Notice that <code>saved[7]</code> gives us access to the post with ID 7, even though we have a single post in the collection. Looking it up won’t fetch it if it’s missing. Make sure to use the same unique identifier across sources. If the same entry can appear more than once, as is the case with a song in a playlist, you may be better off using an <code>Array</code>.</p>
 </section>
 <section>
 <h2 id="observe"><span class="kicker">Part 3</span>Why can’t I just get an empty array?</h2>
 <p>Because an empty array is a perfectly valid response. I’d like to invite you to save your first post if you don’t have any. I’d rather avoid doing so every time you open the app while I figure out whether you have any.</p>
 <p>That’s what <code>.unavailable</code> and <code>.available([])</code> tell us. The same applies to optionals, where <code>.available(nil)</code> may be precisely what you were expecting.</p>
-<p>If you paid attention to the example above, you may have noticed that <code>load()</code> doesn’t return the posts. You can access <code>value</code> directly from your SwiftUI view, alongside <code>error</code>, and keep displaying your posts if a refresh fails. You can also iterate over the bucket.</p>
+<p>You may have noticed that <code>load()</code> neither returns the posts nor throws. If a refresh fails, I can keep displaying yesterday’s posts and let you know I couldn’t update them. That’s why I read both <code>value</code> and <code>error</code> in my SwiftUI view.</p>
+<p>Does the view need to know how I’ve configured the bucket? If all it does is display and load the posts, I can give it <code>any Source&lt;Posts&gt;</code>. I can also iterate over that source.</p>
 <pre tabindex="0" role="region" aria-label="Swift example 3"><code>@MainActor
-func observe(_ saved: Bucket&lt;Posts, Never, RemoteKind.Snapshot&gt;) async {
-    for await update in saved {
+func observe(_ saved: any Source&lt;Posts&gt;) async throws {
+    for try await update in saved {
         switch update.value {
         case .unavailable: print("No snapshot")
         case .available(let posts): print(posts.map(\.title))
@@ -97,7 +98,7 @@ func observe(_ saved: Bucket&lt;Posts, Never, RemoteKind.Snapshot&gt;) async {
         if let error = update.error { print(error) }
     }
 }</code></pre>
-<p>In this case, both <code>value</code> and <code>error</code> belong to the same update. If you were to read <code>saved.error</code> inside the loop, it could already refer to a subsequent update. Changes may be coalesced and you can continue iterating after an error. Iterating over a bucket won’t trigger a load, so make sure to call <code>load()</code> as well.</p>
+<p>Swift requires <code>for try await</code> here because we’re iterating over <code>any Source&lt;Posts&gt;</code>. With the concrete bucket, <code>for await</code> is enough. Either way, both <code>value</code> and <code>error</code> belong to the same update. If you were to read <code>saved.error</code> inside the loop, it could already refer to a subsequent update. Changes may be coalesced and you can continue iterating after an error. Iterating over a bucket won’t trigger a load, so make sure to call <code>load()</code> as well.</p>
 </section>
 <section>
 <h2 id="storage"><span class="kicker">Part 4</span>Local and remote sources</h2>
@@ -106,26 +107,28 @@ func observe(_ saved: Bucket&lt;Posts, Never, RemoteKind.Snapshot&gt;) async {
 <pre tabindex="0" role="region" aria-label="Swift example 4"><code>@MainActor
 func storedList(
     read: @escaping @Sendable () async throws -&gt; Availability&lt;Posts&gt;,
-    write: @escaping @Sendable (Availability&lt;Posts&gt;) async throws -&gt; Availability&lt;Posts&gt;,
+    write: @escaping @Sendable (LocalWrite&lt;Posts&gt;) async throws -&gt; Availability&lt;Posts&gt;,
     fetch: @escaping @Sendable () async throws -&gt; Posts
-) -&gt; Bucket&lt;Posts, Never, RemoteKind.Snapshot&gt; {
+) -&gt; Bucket&lt;Posts, Never, LoadingKind.Remote&gt; {
     Bucket(
         Posts.self,
         local: .read(read, write: write),
         remote: .snapshot(staleAfter: .seconds(60), fetch)
     )
 }</code></pre>
-<p>Why return what we’ve just been given? Well, your database may sort the posts differently, for instance. What I want the bucket to publish is what I’d get if I were to read from the database again. If nothing changes, you can just return the value you received.</p>
-<p>With the configuration above, I can see yesterday’s list while Continuum fetches a new one. If I open a post 10 seconds later and call <code>load()</code> again, the data is still fresh. Nothing happens at the 60-second mark. The next call to <code>load()</code> is the one that’ll trigger a refresh.</p>
+<p>On <code>.replace(.available(posts))</code>, I save the posts and return the list as I’d read it back. My database may have sorted it, for instance. On <code>.replace(.unavailable)</code>, I remove the list. A <code>.reset</code> gives me a choice. I can keep the rows for the next read or delete them. Either way, I return <code>.unavailable</code>.</p>
+<p>With the configuration above, I can see yesterday’s list while Continuum fetches a new one. If I open a post 10 seconds after that refresh succeeds and call <code>load()</code> again, the data is still fresh. Nothing happens at the 60-second mark. The next call to <code>load()</code> is the one that’ll trigger a refresh. If I leave out <code>staleAfter</code>, a cache hit will do indefinitely unless I ask for a refresh or mark the bucket stale.</p>
 <div class="table-scroll" tabindex="0" role="region" aria-label="What the reader wants"><table>
 <thead>
 <tr><th>Request</th><th>What happens</th></tr>
 </thead><tbody>
-<tr><td><code>load()</code></td><td>Read locally if unloaded. Reuse a fresh publication. Refresh a stale one directly from the service.</td></tr>
+<tr><td><code>load()</code></td><td>Read locally if unloaded. A miss can trigger a fetch. A read error ends the attempt. Reuse fresh data and refresh stale data.</td></tr>
 <tr><td><code>load(using: .local)</code></td><td>Check for a change made by another local writer. A hit alone doesn’t validate against the server.</td></tr>
 <tr><td><code>load(using: .remote)</code></td><td>Ask for a full remote snapshot. Skip the preliminary local read and still commit the result locally.</td></tr>
 </tbody></table></div>
-<p>If two features request the same snapshot at the same time, they can share the request. Cancelling one of them won’t cancel it for the other. You can also read locally while a remote request is ongoing. Once a write has been reserved, competing operations wait until the result has been published.</p>
+<p>What if I’ve just saved a post on another device and received a push notification? I can call <code>saved.markStale()</code>. The list, its error and any page cursor stay as they are. Marking it stale starts no work. The next <code>load()</code> will check with the server. If I’m already looking at the list and want to refresh it now, I can call <code>await saved.load(using: .remote)</code>.</p>
+<p>For a list with pull to refresh, I’d ask for <code>any Source&lt;Posts&gt; &amp; RemoteLoading</code>. The notification handler only needs <code>any RemoteLoading</code>. That covers all three policies in the table. A local-only bucket uses <code>LocalLoading</code> and can’t request <code>.remote</code>.</p>
+<p>If two features request the same snapshot at the same time, they can share the request. Cancelling one caller ends its wait. The shared request can still publish even if both callers cancel. You can also read locally while a remote request is ongoing. Once a write has been reserved, competing operations wait until the result has been published.</p>
 <p>If your writer throws, the store should be left as it was. Make sure to perform the write and any subsequent readback in the same transaction.</p>
 </section>
 <section>
@@ -160,7 +163,7 @@ func showBadge() async {
 <pre tabindex="0" role="region" aria-label="Swift example 6"><code>@MainActor
 func pagedList(
     fetch: @escaping @Sendable (Int?) async throws -&gt; Page&lt;Posts, Int&gt;
-) -&gt; Bucket&lt;Posts, Never, RemoteKind.Paginated&gt; {
+) -&gt; Bucket&lt;Posts, Never, LoadingKind.RemotePaginated&gt; {
     Bucket(
         Posts.self,
         remote: .initial(staleAfter: .seconds(60)) {
@@ -173,74 +176,107 @@ func pagedList(
 <p>The in-memory implementation replaces the collection with the initial page and appends subsequent ones. In an identified array, existing IDs are updated in place. An ordinary array keeps duplicates. If the response includes additional information, such as a title and a total, you can use <code>.inMemory(appending: \.posts)</code> to append to a nested collection.</p>
 <p>Loading the first page from the remote gives us a validation time and a cursor, if there’s another page. Reading the list from disk alone gives us neither. So, what happens if I’ve loaded five pages and the data becomes stale?</p>
 <p>I can still call <code>loadNext()</code> to get page 6. Calling <code>load()</code> will start over from page 1. This is also why you have both <code>isLoading</code> and <code>pagination.isLoadingNextPage</code>. You can display a progress indicator at the bottom of the list while loading the next page, and retry with the same cursor if it fails.</p>
+<p>There’s a difference when handling errors, though. I’d catch a failure from <code>try await saved.loadNext()</code> right there at the bottom of the list. It leaves <code>saved.error</code> alone. A view that displays the posts and requests more pages can take <code>any Source&lt;Posts&gt; &amp; Paginating</code>.</p>
+<p>If the database itself gives me one page at a time, I can move <code>.initial</code> and <code>next:</code> to <code>local:</code> and omit the remote source. Continuum collects the rows in memory. I write to the database separately and call <code>await saved.load(using: .local)</code> to start the query over.</p>
 </section>
 <section>
 <h2 id="edit"><span class="kicker">Part 7</span>Editing a post</h2>
-<p>We’re finally getting around to renaming that post. Let’s go back to our initial implementation and replace <code>Never</code> with an operation of our own. For each operation, the <code>mutate</code> closure synchronously returns a single plan when it’s that operation’s turn to run.</p>
-<pre tabindex="0" role="region" aria-label="Swift example 7"><code>enum Edit: Sendable { case rename(Int, String) }
+<p>We’re finally getting around to renaming that post. Let’s go back to the first bucket and replace <code>Never</code> with the operations I’d like the editor to have. I’ll throw in the ability to create a post as well. In both cases I’d like the server to give me back a <code>Post</code>.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 7"><code>struct PostMutations: RemoteMutationSet {
+    typealias Snapshot = Posts
+
+    nonisolated struct Rename: Sendable {
+        let id: Post.ID
+        let title: String
+    }
+
+    let rename: Mutation&lt;Rename, Post&gt;
+    let create: Mutation&lt;String, Post&gt;
+}
+
 @MainActor
 func editableList(
     fetch: @escaping @Sendable () async throws -&gt; Posts,
-    rename: @escaping @Sendable (Int, String) async throws -&gt; Post
-) -&gt; Bucket&lt;Posts, Edit, RemoteKind.Snapshot&gt; {
+    rename: @escaping @Sendable (Int, String) async throws -&gt; Post,
+    create: @escaping @Sendable (String) async throws -&gt; Post
+) -&gt; Bucket&lt;Posts, PostMutations, LoadingKind.Remote&gt; {
     Bucket(
         Posts.self,
-        remote: .snapshot { try await fetch() },
-        mutate: { (edit: Edit) in
-            switch edit {
-            case let .rename(id, title):
-                return .update(id: id) { post in
-                    var copy = post
-                    copy.title = title
-                    return copy
-                } remote: {
-                    .updated(try await rename(id, title))
-                }
+        remote: .snapshot(fetch),
+        mutations: PostMutations(
+            rename: .update(id: \.id) { post, input in
+                var copy = post
+                copy.title = input.title
+                return copy
+            } remote: { input in
+                .updated(try await rename(input.id, input.title))
+            },
+            create: .remote { title in
+                try await create(title)
             }
-        }
+        )
     )
 }</code></pre>
-<p>All the editor needs to do now is call <code>try await saved.mutate(.rename(7, "Home"))</code>. In this example, we’re being optimistic. Both views see the change straight away, and Continuum can roll it back if the request fails or use the title returned by the server if it succeeds.</p>
-<p>You may also want to wait for the remote operation to complete before applying the change locally. And, if you figure out there’s nothing to do, you can return <code>.noChange</code>.</p>
-<p class="callout warn">Make sure you’ve loaded the data you intend to edit. If the post is missing, the remote closure can still run, but Continuum will skip the local edit. It won’t create a list for you.</p>
+<p>I’m using <code>RemoteMutationSet</code> because these operations call the server. For a set of purely local edits I’d use <code>MutationSet</code>. If the editor only submits edits, I can give it <code>any Mutating&lt;PostMutations&gt;</code>.</p>
+<pre tabindex="0" role="region" aria-label="Swift example 8"><code>@MainActor
+func renamePost(in saved: any Mutating&lt;PostMutations&gt;) async throws {
+    let post = try await saved.mutations.rename(.init(id: 7, title: "Home"))
+    print(post.title)
+}</code></pre>
+<p>As soon as I submit the change, the list and the details view can both show “Home”. If the server rejects the edit, the call throws and Continuum rolls back the optimistic change. If the server corrects the title, <code>.updated</code> gives both views the correction and returns the confirmed post to the editor. There’s no need to fetch the list again.</p>
+<p class="callout warn">Remember the search result? Post 7 might be missing from the list we’ve loaded. In that case Continuum skips the optimistic edit and still calls the server. I get the post back, but looking it up in the list can still give me <code>.unavailable</code>.</p>
+<p>Creating a post is a little different. Where does it go in the list? I’ll let the server decide. With <code>let post = try await saved.mutations.create("Home")</code>, the <code>.remote</code> operation waits for a new snapshot after the server accepts the post. On a paginated list, that’s page one. I can open <code>post.id</code> even if it ended up on page five.</p>
+<p>If creation fails, the call throws. If creation succeeds and the subsequent refresh fails, I still get the post back. The list, which also has access to <code>Source</code>, can display the refresh error from <code>saved.error</code>. Calling <code>await saved.load()</code> on the bucket retries the refresh. Calling <code>create</code> again might give me two posts called “Home”.</p>
 </section>
 <section>
 <h2 id="repair"><span class="kicker">Part 8</span>What if the local write fails?</h2>
-<p>Let’s complicate things a bit and combine pagination, our database and a remote-first mutation. I’ll use just the IDs to make it easier to follow. The server has confirmed <code>[2, 1]</code>, our database still has <code>[1]</code> and the next page gives us <code>[3]</code>. If we simply append it, where did post 2 go?</p>
-<p>A custom writer for a paginated source handles <code>.initialPage</code>, <code>.nextPage</code>, <code>.replace</code> and <code>.clear</code>. Try the example below and notice what happens to the order of the posts when the replacement succeeds but persisting the next page fails.</p>
+<p>Let’s go back to the optimistic edit and add our database. If I can’t save “Home” locally, the call throws before the request goes out. But what if I’ve saved “Home”, the server has corrected it to “Home sweet home” and <em>that</em> write fails?</p>
+<p>I get the confirmed post back and both views keep showing “Home sweet home”. Continuum logs the failed write, leaves the load error alone and marks the bucket stale. The next <code>load()</code> will fetch the list again. So far, so good. What if I scroll down and ask for the next page first?</p>
+<p>For this example, let’s have the server confirm a whole list and use just the IDs. The server says <code>[2, 1]</code>, the database still has <code>[1]</code> and the next page gives us <code>[3]</code>. If we append it to what’s on disk, where did post 2 go?</p>
+<p>A paginated store handles <code>.initialPage</code> and <code>.nextPage</code> alongside <code>.replace</code> and <code>.reset</code>. Step through the writes below. Watch the order of the posts when the replacement succeeds but saving the page fails.</p>
 <div class="widget" id="continuum-model" role="group" aria-labelledby="continuum-question">
   <div class="widget-title" id="continuum-question">Model · Can the next page lose row 2?</div>
   <noscript><p>Enable JavaScript to explore this example. The surrounding text explains the outcome.</p></noscript>
   <div class="widget-body" hidden>
-    <div class="path"><span>Service<b></b></span><span>Replace<b></b></span><span>Page write<b></b></span></div>
+    <div class="path"><span>Request<b></b></span><span>Replace<b></b></span><span>Page write<b></b></span></div>
     <dl class="meter"><div><dt>Published rows</dt><dd></dd></div><div><dt>Stored rows</dt><dd></dd></div><div><dt>Next cursor</dt><dd></dd></div><div><dt>Write still owed</dt><dd></dd></div></dl>
-    <div class="btn-row"><button type="button" class="ctl">Step forward</button><button type="button" class="ctl">Step back</button><button type="button" class="ctl">Run to success</button><button type="button" class="ctl">Reset</button></div>
+    <div class="btn-row"><button type="button" class="ctl">Step forward</button><button type="button" class="ctl">Step back</button><button type="button" class="ctl">Run to end</button><button type="button" class="ctl">Reset</button></div>
     <p class="result" role="status" aria-atomic="true"></p>
   </div>
 </div>
-<p>Our database sorted the posts, and that’s the order we keep while we retry the page. The mutation had already returned <code>.completedWithPersistenceFailure</code>. I wouldn’t want to send the same command to the server again just because I failed to persist its result locally.</p>
-<p>Continuum keeps track of that confirmation for as long as the bucket is around. If you need to recover from it across launches, you’ll need to persist the pending work yourself.</p>
-<details class="api"><summary>What should I retry after a failed save?</summary><div class="api-body"><p>If the service has confirmed the change, let the bucket retry the local replacement on the next page write. If the service rejected a rename, the user can correct the title and submit a new edit. A network timeout can leave the outcome unknown. Check the service’s state before repeating an operation that could have a second effect.</p></div></details>
+<p>Before it can ask the database to append row 3, Continuum has to save the confirmed list. Our database sorts it and returns <code>[1, 2]</code>. That’s the order we keep, even when the page write fails. The next attempt can append row 3 to that list.</p>
+<p>So why did we fetch page one again at the end? We’d caught up with the server’s earlier confirmation, but we’d never checked whether the first page was still up to date. Only a successful full refresh or reset clears that stale mark. The mark lives in memory, so a new bucket can still read older data from disk after a relaunch.</p>
+<details class="api"><summary>What should I retry after a failed save?</summary><div class="api-body"><p>If the service has confirmed the change, let the bucket refresh on its next automatic load or repair the stored list when paging. If the service rejected a rename, the user can correct the title and submit a new edit. A network timeout can leave the outcome unknown. Check the service’s state before repeating an operation that could have a second effect.</p></div></details>
 </section>
 <section>
 <h2 id="verdict"><span class="kicker">Part 9</span>A bucket per account</h2>
 <p>There’s one more thing. I’d like to share a reading list across features, but I certainly don’t want to share it across accounts. <code>Partitioned</code> is a small convenience for creating and keeping track of several buckets of the same type.</p>
-<pre tabindex="0" role="region" aria-label="Swift example 8"><code>@MainActor
+<pre tabindex="0" role="region" aria-label="Swift example 9"><code>typealias ReadingList = any Source&lt;Posts&gt; &amp; Mutating&lt;PostMutations&gt;
+
+@MainActor
 func lists(
-    fetch: @escaping @Sendable (String) async throws -&gt; Posts
-) -&gt; Partitioned&lt;String, Bucket&lt;Posts, Never, RemoteKind.Snapshot&gt;&gt; {
-    Partitioned { (account: String) in
-        readingList { try await fetch(account) }
+    fetch: @escaping @Sendable (String) async throws -&gt; Posts,
+    rename: @escaping @Sendable (String, Int, String) async throws -&gt; Post,
+    create: @escaping @Sendable (String, String) async throws -&gt; Post
+) -&gt; Partitioned&lt;String, ReadingList&gt; {
+    Partitioned { account in
+        editableList(
+            fetch: { try await fetch(account) },
+            rename: { try await rename(account, $0, $1) },
+            create: { try await create(account, $0) }
+        )
     }
 }</code></pre>
-<p>The first time you request a bucket for a given account, it’s created on the main actor. Subsequent requests for the same account give you the same instance. The container retains those buckets, so keep its lifetime in mind and make sure to scope your database keys to the account as well. Calling <code>reset()</code> successfully clears the stored snapshot and allows you to keep observing the same bucket.</p>
+<p>I’ll hold on to the result of <code>lists(fetch:rename:create:)</code> as <code>listsByAccount</code>. The first time I ask for <code>listsByAccount[accountID]</code>, the factory creates a bucket on the main actor. Subsequent requests for the same account give me the same instance. The container retains those buckets, so keep its lifetime in mind and make sure to scope your database keys to the account as well.</p>
+<p>Here I’ve exposed what the list and the editor need. If the session owner also needs to clear the data, I’d keep the concrete buckets there and expose a <code>ReadingList</code> per account to the views. That way only the owner needs <code>Resetting</code>. A successful <code>try await bucket.reset()</code> clears the published value, error, freshness and cursor while keeping subscriptions alive. The store decides whether to keep its rows.</p>
+<p>Now I can open a post from search, rename it and go back to the reading list for that account. If the post was already there, the new title is waiting for me.</p>
 <p>Would I use Continuum for every request in an app? Probably not. I’m quite happy to let a view load something and discard it when it goes away. It’s when I start passing closures around to let one feature know what another one did that I’d consider sharing a bucket.</p>
 </section>
 </article>
 </div>
 <footer>
-  <div class="foot-label">Source notes · Revised December 13, 2026</div>
-  <p><a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.3">Continuum</a> · Release 3.0.0-beta.3. Reviewed the manifest, <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.3/docs/pagination.md">pagination guide</a>, <a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.3/Sources">source</a>, <a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.3/Tests">tests</a> and sample app. The write sequence follows <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.3/Tests/ContinuumTests/LocalSourceTests.swift">pageAfterFailedConfirmation()</a>. This essay covers the prerelease. The interactive example is a simplified model that runs entirely in this page.</p>
+  <div class="foot-label">Source notes · Revised December 17, 2026</div>
+  <p><a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.6">Continuum</a> · Release 3.0.0-beta.6. Reviewed the manifest, <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.6/docs/remote-mutations.md">mutation guide</a>, <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.6/docs/pagination.md">pagination guide</a>, <a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.6/Sources">source</a>, <a href="https://github.com/mtzaquia/continuum/tree/v3.0.0-beta.6/Tests">tests</a> and sample app. The write sequence follows <a href="https://github.com/mtzaquia/continuum/blob/v3.0.0-beta.6/Tests/ContinuumTests/LocalSourceTests.swift">pageAfterFailedConfirmation()</a>. This essay covers the prerelease. The interactive example is a simplified model that runs entirely in this page.</p>
   <nav class="related" aria-label="Continue reading"><a href="../index.html">← All posts</a><a href="gamma.html">Using design tokens in SwiftUI with Gamma →</a></nav>
 </footer>
 </main>
@@ -255,31 +291,34 @@ func lists(
     box.querySelector(".result").textContent = message;
   }
   const steps = [
-    [["[1]", "[1]", "3", "None"], "1 of 5 · Page one committed. The service will return row 3 for the next cursor."],
-    [["[2, 1]", "[1]", "3", "Replace"], "2 of 5 · The server confirms [2, 1]. The replacement write throws. Row 2 stays visible."],
-    [["[2, 1]", "[1]", "3", "Replace"], "3 of 5 · Fetch succeeds. Saving the confirmed rows fails again, so the store never receives the page."],
-    [["[1, 2]", "[1, 2]", "3", "None"], "4 of 5 · The replacement succeeds and sorts the rows. The page write fails. Both sides keep the repaired base and the cursor is still usable."],
-    [["[1, 2, 3]", "[1, 2, 3]", "End", "None"], "5 of 5 · Retry appends row 3 to the repaired base. The cursor is exhausted and the page error clears."]
+    [["Page one", "—", "Saved"], ["[1]", "[1]", "3", "None"],
+      "Page one is on disk. The next cursor will give us row 3."],
+    [["Edit", "Failed", "—"], ["[2, 1]", "[1]", "3", "Replace"],
+      "The server confirms [2, 1]. Saving the confirmation fails. The edit returns [2, 1] and the bucket marks the list stale."],
+    [["Next page", "Failed", "Blocked"], ["[2, 1]", "[1]", "3", "Replace"],
+      "We fetch row 3. Saving the confirmed rows fails again, so the store never receives the page. loadNext() throws."],
+    [["Next page", "Saved", "Failed"], ["[1, 2]", "[1, 2]", "3", "None"],
+      "The store saves the list in sorted order. Appending row 3 fails. loadNext() throws again and we keep the cursor."],
+    [["Next page", "Already saved", "Saved"], ["[1, 2, 3]", "[1, 2, 3]", "End", "None"],
+      "We retry with the same cursor. Row 3 is now on disk and on screen. The list is still stale."],
+    [["Refresh", "—", "Saved"], ["[1]", "[1]", "3", "None"],
+      "The next load() fetches page one. In this example the server always returns [1] and cursor 3. The successful refresh clears the stale mark."]
   ];
-  let step;
+  let step = 0;
   function act(i) {
-    step = i < 0 || (i === 0 && step === 4) ? 0 : i === 2 ? 4 : Math.max(0, Math.min(4, step + (i === 0 ? 1 : -1)));
-    show(...steps[step]);
-    const stages = [
-      ["Received", "—", "Page one saved"],
-      ["Confirmed", "Write failed", "—"],
-      ["Fetched 3", "Retry failed", "Blocked"],
-      ["Fetched 3", "Saved", "Write failed"],
-      ["Fetched 3", "Already saved", "Saved"]
-    ];
+    const last = steps.length - 1;
+    if (i === 0) step = (step + 1) % steps.length;
+    else if (i === 1) step = Math.max(0, step - 1);
+    else step = i === 2 ? last : 0;
+    const [stages, values, message] = steps[step];
+    show(values, `${step + 1} of ${steps.length} · ${message}`);
     box.querySelectorAll(".path b").forEach((label, j) => {
-      label.textContent = stages[step][j];
+      label.textContent = stages[j];
     });
-    controls[0].textContent = step === 4 ? "Replay" : "Step forward";
-
+    controls[0].textContent = step === last ? "Replay" : "Step forward";
   }
-  controls.forEach((button, index) => button.addEventListener("click", () => act(index === controls.length - 1 ? -1 : index)));
-  act(-1);
+  controls.forEach((button, index) => button.addEventListener("click", () => act(index)));
+  act(3);
   box.querySelector(".widget-body").hidden = false;
 })();
 </script>
